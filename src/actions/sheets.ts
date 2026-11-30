@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 import { MAX_SHEET_BYTES, SHEET_EXTENSIONS, removeSheetFile, safeOriginalName, writeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
-import { fixedSongMessage } from "@/lib/repertoire";
+import { fixedSongMessage } from "@/lib/sheet-catalog";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, Sheet } from "@/lib/types";
 

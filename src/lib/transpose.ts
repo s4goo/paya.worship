@@ -43,6 +43,12 @@ export function parseKey(key: string): ParsedKey | null {
   return { root, minor: match[3] === "m" };
 }
 
+export function canonicalKey(key: string) {
+  const parsed = parseKey(key);
+  if (!parsed) return null;
+  return parsed.minor ? `${parsed.root}m` : parsed.root;
+}
+
 export function noteToIndex(note: string) {
   return PITCH_CLASS[note] ?? null;
 }

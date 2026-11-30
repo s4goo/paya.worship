@@ -4,10 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
+import { SheetKeyBar } from "@/components/sheet-key-bar";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { formatServiceDate } from "@/lib/format";
 import { partLabel, type Part } from "@/lib/parts";
+import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
 import { stepKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";
 import type { SetlistDetail, SetlistItem, Sheet } from "@/lib/types";
@@ -33,25 +35,48 @@ function buildSequence(items: SetlistItem[]): Step[] {
   });
 }
 
-function SheetStage({ sheets }: { sheets: Sheet[] }) {
-  const [sheetId, setSheetId] = useState(sheets[0]?.id ?? "");
-  const sheet = sheets.find((item) => item.id === sheetId) ?? sheets[0];
+function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; preferredKey: string; fallbackKey: string }) {
+  const keys = sheetKeyOptions(sheets);
+  const [overrideKey, setOverrideKey] = useState<string | null>(null);
+  const [overrideFor, setOverrideFor] = useState(preferredKey);
+  const [pageId, setPageId] = useState<string | null>(null);
+  const [pageFor, setPageFor] = useState("");
+  const manual = overrideFor === preferredKey && overrideKey !== null;
+  const activeKey = manual ? overrideKey : defaultSheetKey(sheets, preferredKey, fallbackKey);
+  const pages = sheetsForKey(sheets, activeKey);
+  const sheet = pages.find((item) => item.id === (pageFor === activeKey ? pageId : null)) ?? pages[0];
   if (!sheet) {
     return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 이미지를 올려 주세요.</p>;
   }
   const image = sheet.mime.startsWith("image/");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {sheets.length > 1 ? (
+      <SheetKeyBar
+        keys={keys}
+        selected={activeKey}
+        onSelect={(key) => {
+          setOverrideFor(preferredKey);
+          setOverrideKey(key);
+        }}
+      />
+      {!manual && preferredKey && activeKey && activeKey !== preferredKey ? (
+        <p className="text-sm text-muted">
+          {preferredKey} 악보가 없어 {activeKey} 악보를 보여 줍니다.
+        </p>
+      ) : null}
+      {pages.length > 1 ? (
         <div className="flex gap-2 overflow-x-auto">
-          {sheets.map((item) => (
+          {pages.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setSheetId(item.id)}
+              onClick={() => {
+                setPageFor(activeKey);
+                setPageId(item.id);
+              }}
               className={`min-h-11 shrink-0 border px-3 text-sm font-semibold ${item.id === sheet.id ? "border-ink bg-wash" : "border-line"}`}
             >
-              {item.originalName}
+              {item.label || item.originalName}
             </button>
           ))}
         </div>
@@ -192,7 +217,12 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 onChange={(key) => changeKey(current.item.id, key)}
               />
             </div>
-            <SheetStage key={current.item.id} sheets={current.item.sheets} />
+            <SheetStage
+              key={current.item.id}
+              sheets={current.item.sheets}
+              preferredKey={current.item.performanceKey}
+              fallbackKey={current.item.originalKey}
+            />
             {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import { readSheetFile } from "@/lib/files";
 import { getSheetFile } from "@/lib/queries";
-import { catalogSheetAbsolutePath, repertoireRoot } from "@/lib/repertoire";
+import { catalogSheetAbsolutePath, sheetCatalogRoot } from "@/lib/sheet-catalog";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   const { id } = await context.params;
@@ -12,7 +12,7 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   try {
     const file =
       sheet.catalogSlug && sheet.catalogFile
-        ? await fs.promises.readFile(catalogSheetAbsolutePath(repertoireRoot(), sheet.catalogSlug, sheet.catalogFile))
+        ? await fs.promises.readFile(catalogSheetAbsolutePath(sheetCatalogRoot(), sheet.catalogSlug, sheet.catalogFile))
         : await readSheetFile(sheet.storedName);
     bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
   } catch {

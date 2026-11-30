@@ -7,9 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/device.test.mts src/lib/transpose.test.mts src/lib/youtube.test.mts src/lib/repertoire.test.mts",
-    "repertoire:new": "node --experimental-strip-types scripts/repertoire-new.mts",
-    "repertoire:check": "node --experimental-strip-types scripts/repertoire-check.mts"
+    "test": "node --experimental-strip-types --test src/lib/device.test.mts src/lib/transpose.test.mts src/lib/youtube.test.mts src/lib/sheet-catalog.test.mts",
+    "sheets:new": "node --experimental-strip-types scripts/sheets-new.mts",
+    "sheets:check": "node --experimental-strip-types scripts/sheets-check.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

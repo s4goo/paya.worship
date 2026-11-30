@@ -19,6 +19,7 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
+import { sheetLinkLabel, sortSheets } from "@/lib/sheet-keys";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
@@ -305,9 +306,9 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               />
             </label>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              {item.sheets.map((sheet) => (
+              {sortSheets(item.sheets).map((sheet) => (
                 <a key={sheet.id} className="text-sm font-semibold text-chord" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
-                  {sheet.originalName}
+                  {sheetLinkLabel(sheet)}
                 </a>
               ))}
               <Button

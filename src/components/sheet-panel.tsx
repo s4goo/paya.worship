@@ -2,15 +2,31 @@
 
 import { useState, type FormEvent } from "react";
 import { deleteSheet, updateSheetMeta, uploadSheet } from "@/actions/sheets";
+import { SheetKeyBar } from "@/components/sheet-key-bar";
+import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
 import { MAJOR_KEYS, MINOR_KEYS } from "@/lib/transpose";
 import type { Sheet } from "@/lib/types";
 import { Button } from "@/components/button";
 
-export function SheetPanel({ songId, sheets, fixed = false }: { songId: string; sheets: Sheet[]; fixed?: boolean }) {
+export function SheetPanel({
+  songId,
+  sheets,
+  originalKey,
+  fixed = false,
+}: {
+  songId: string;
+  sheets: Sheet[];
+  originalKey: string;
+  fixed?: boolean;
+}) {
   const [items, setItems] = useState(sheets);
+  const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const keys = sheetKeyOptions(items);
+  const activeKey = pickedKey ?? defaultSheetKey(items, originalKey, originalKey);
+  const visible = sheetsForKey(items, activeKey);
 
   async function onUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,6 +40,7 @@ export function SheetPanel({ songId, sheets, fixed = false }: { songId: string; 
     }
     form.reset();
     setItems((current) => [...current, result.data]);
+    setPickedKey(result.data.sheetKey);
     setOpenId(result.data.id);
     setMessage(null);
   }
@@ -32,7 +49,9 @@ export function SheetPanel({ songId, sheets, fixed = false }: { songId: string; 
     <section className="border-t border-line pt-6">
       <h2 className="text-lg font-semibold">악보</h2>
       <p className="mt-1 text-sm text-muted">
-        {fixed ? "고정 곡의 악보는 repertoire 폴더에 있습니다." : "악보 이미지를 올리면 이 곡에 붙어 있습니다."}
+        {fixed
+          ? "기본 키 악보를 보여 줍니다. 다른 키 악보는 sheets 폴더에 두고, 키를 눌러 볼 수 있습니다."
+          : "악보 이미지를 올리면 이 곡에 붙어 있습니다. 키를 적으면 그 키의 악보로 둡니다."}
       </p>
 
       {fixed ? null : (
@@ -64,17 +83,21 @@ export function SheetPanel({ songId, sheets, fixed = false }: { songId: string; 
       </form>
       )}
       {message ? <p className="mt-3 text-sm text-danger">{message}</p> : null}
+      <div className="mt-4">
+        <SheetKeyBar keys={keys} selected={activeKey} onSelect={setPickedKey} />
+      </div>
 
       <ul className="mt-5 space-y-3">
         {items.length === 0 ? <li className="text-sm text-muted">아직 올린 악보가 없습니다.</li> : null}
-        {items.map((sheet) => {
+        {items.length > 0 && visible.length === 0 ? <li className="text-sm text-muted">이 키의 악보는 아직 없습니다.</li> : null}
+        {visible.map((sheet) => {
           const open = openId === sheet.id;
           const image = sheet.mime.startsWith("image/");
           return (
             <li key={sheet.id} className="border-t border-line py-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="font-semibold">{sheet.originalName}</p>
+                  <p className="font-semibold">{sheet.label || sheet.originalName}</p>
                   {sheet.sheetKey ? <p className="text-sm text-muted">{sheet.sheetKey}</p> : null}
                 </div>
                 <div className="flex flex-wrap gap-2">

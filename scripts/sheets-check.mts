@@ -1,6 +1,6 @@
-import { loadCatalog, repertoireRoot } from "../src/lib/repertoire.ts";
+import { loadCatalog, sheetCatalogRoot } from "../src/lib/sheet-catalog.ts";
 
-const loaded = loadCatalog(repertoireRoot());
+const loaded = loadCatalog(sheetCatalogRoot());
 for (const issue of loaded.issues) {
   console.error(`고정 곡 ${issue.slug}: ${issue.message}`);
 }

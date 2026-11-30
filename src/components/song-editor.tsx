@@ -135,12 +135,12 @@ export function SongEditor({ song }: { song: SongDetail }) {
         </label>
       </section>
 
-      <SheetPanel songId={song.id} sheets={song.sheets} fixed={fixed} />
+      <SheetPanel songId={song.id} sheets={song.sheets} originalKey={song.originalKey} fixed={fixed} />
 
       <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:-mx-8 wide:flex-row wide:items-center wide:justify-between wide:px-8">
         <p className={`text-sm ${message ? "text-danger" : "text-muted"}`}>
           {fixed
-            ? "고정 곡입니다. 내용과 악보는 repertoire 폴더에서 수정합니다."
+            ? "고정 곡입니다. 내용과 악보는 sheets 폴더에서 수정합니다."
             : (message ?? (dirty ? "아직 저장하지 않은 수정이 있습니다." : "곡 정보가 저장되어 있습니다. 악보는 올리면 바로 저장됩니다."))}
         </p>
         {fixed ? null : (

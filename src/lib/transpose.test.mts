@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseChart } from "./chart.ts";
-import { compareKeys, formatKeyShift, stepKey, transposeChart } from "./transpose.ts";
+import { canonicalKey, compareKeys, formatKeyShift, stepKey, transposeChart } from "./transpose.ts";
+
+describe("canonicalKey", () => {
+  it("spells a key the way sheet folders are named", () => {
+    assert.equal(canonicalKey("Ab"), "Ab");
+    assert.equal(canonicalKey("am"), "Am");
+    assert.equal(canonicalKey("H"), null);
+  });
+});
 
 describe("compareKeys", () => {
   it("orders original keys by pitch, with major before minor", () => {

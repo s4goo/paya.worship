@@ -19,14 +19,29 @@
 
 - SQLite: `data/paya.db`
 - 악보 파일: `data/sheets`
-- 고정 곡: `repertoire/`
+- 고정 곡: `sheets/`
 - 곡의 내용은 악보 파일이고, 절과 코러스는 순서에만 쓰입니다.
 
-자주 하는 곡은 `repertoire/곡-이름/`에 둡니다. `song.json`에 곡 정보와 악보 파일 이름을 적고, 이미지 파일은 그 폴더에 넣습니다. 로컬과 서버는 이 폴더를 Git으로 같이 받고, 앱을 켜면 곡 목록에 맞춥니다. 앱 화면에서는 고정 곡을 고치거나 지우지 못합니다.
+자주 하는 곡은 `sheets/곡-이름/`에 둡니다. `song.json`에 곡 정보를 적고, 악보 이미지는 키 폴더에 넣습니다. 한 곡에 여러 키를 둘 수 있습니다. 앱은 원곡 키 악보를 먼저 열고, 다른 키는 그 자리에서 고릅니다. 로컬과 서버는 이 폴더를 Git으로 같이 받고, 앱을 켜면 곡 목록에 맞춥니다. 앱 화면에서는 고정 곡을 고치거나 지우지 못합니다.
+
+```text
+sheets/아침을-열며/song.json
+sheets/아침을-열며/G/1.png
+sheets/아침을-열며/Ab/1.png
+```
+
+```json
+"sheets": {
+  "G": ["1.png", "2.png"],
+  "Ab": ["1.png"]
+}
+```
+
+키 이름은 앱과 같이 적습니다. 예: `G`, `Ab`, `F#`, `Am`.
 
 ```bash
-npm run repertoire:new -- "아침을 열며"
-npm run repertoire:check
+npm run sheets:new -- "아침을 열며"
+npm run sheets:check
 ```
 
 곡 제목은 하나만 허용합니다. 같은 제목이 있으면 추가와 동기화가 거절됩니다.

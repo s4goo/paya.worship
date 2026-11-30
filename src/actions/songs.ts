@@ -5,7 +5,7 @@ import { getDb, withTransaction } from "@/lib/db";
 import { removeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
-import { DUPLICATE_TITLE_MESSAGE, duplicateTitleMessage, fixedSongMessage } from "@/lib/repertoire";
+import { DUPLICATE_TITLE_MESSAGE, duplicateTitleMessage, fixedSongMessage } from "@/lib/sheet-catalog";
 import { normalizeCategories, serializeCategories } from "@/lib/song-categories";
 import { parseKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";

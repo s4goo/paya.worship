@@ -4,10 +4,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { isId } from "./ids.ts";
 import { MAX_SHEET_BYTES, SHEET_EXTENSIONS } from "./sheet-format.ts";
 import { emptyCategories, normalizeCategories, serializeCategories } from "./song-categories.ts";
-import { parseKey } from "./transpose.ts";
+import { canonicalKey, compareKeys, parseKey } from "./transpose.ts";
 import { youtubeHref } from "./youtube.ts";
 
-export const FIXED_SONG_MESSAGE = "고정 곡은 repertoire 폴더에서만 수정할 수 있습니다.";
+export const FIXED_SONG_MESSAGE = "고정 곡은 sheets 폴더에서만 수정할 수 있습니다.";
 export const DUPLICATE_TITLE_MESSAGE = "같은 제목의 곡이 이미 있습니다.";
 
 export type CatalogSheet = {
@@ -60,47 +60,37 @@ type SheetRow = {
   originalName: string;
 };
 
-export function repertoireRoot() {
-  return path.resolve(process.cwd(), "repertoire");
+export function sheetCatalogRoot() {
+  return path.resolve(process.cwd(), "sheets");
 }
 
-export function repertoireRevision(root = repertoireRoot()) {
+export function sheetCatalogRevision(root = sheetCatalogRoot()) {
   if (!fs.existsSync(root)) return "";
   const stamps: string[] = [];
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
     const dir = path.join(root, entry.name);
-    const files = fs.readdirSync(dir).sort();
-    const fileStamps = files.map((name) => {
-      const stat = fs.statSync(path.join(dir, name));
-      return `${name}:${stat.mtimeMs}:${stat.size}`;
-    });
-    stamps.push(`${entry.name}:${fileStamps.join(",")}`);
+    stamps.push(`${entry.name}:${fileStamps(dir).join(",")}`);
   }
   return stamps.sort().join("|");
-}
-
-export function repertoireSlug(title: string) {
-  return title
-    .trim()
-    .replace(/\s+/g, "-")
-    .replace(/[\\/:*?"<>|]/g, "")
-    .replace(/^\.+$/, "")
-    .slice(0, 80);
 }
 
 export function catalogSheetAbsolutePath(root: string, slug: string, file: string) {
   if (!slug || slug !== path.basename(slug) || slug === "." || slug === "..") {
     throw new Error("잘못된 악보 경로입니다.");
   }
-  if (!file || file !== path.basename(file) || file === "." || file === "..") {
+  const parts = file.split("/");
+  if (parts.length !== 2) throw new Error("잘못된 악보 경로입니다.");
+  const [key, name] = parts;
+  if (!key || !name || key !== path.basename(key) || name !== path.basename(name)) {
+    throw new Error("잘못된 악보 경로입니다.");
+  }
+  if (key === "." || key === ".." || name === "." || name === "..") {
     throw new Error("잘못된 악보 경로입니다.");
   }
   const songDir = path.resolve(root, slug);
-  const full = path.resolve(songDir, file);
-  if (full !== songDir && !full.startsWith(songDir + path.sep)) {
-    throw new Error("잘못된 악보 경로입니다.");
-  }
+  const full = path.resolve(songDir, key, name);
+  if (!full.startsWith(songDir + path.sep)) throw new Error("잘못된 악보 경로입니다.");
   return full;
 }
 
@@ -149,7 +139,7 @@ export function loadCatalog(root: string): CatalogLoad {
   return { songs: songs.filter((song) => !blocked.has(song.slug)), issues, folderSlugs };
 }
 
-export function scaffoldRepertoireSong(root: string, title: string) {
+export function scaffoldSheetSong(root: string, title: string) {
   const trimmed = title.trim();
   if (!trimmed) return { ok: false as const, message: "곡 제목을 입력해 주세요." };
   if (trimmed.length > 120) return { ok: false as const, message: "곡 제목은 120자 이하로 적어 주세요." };
@@ -159,7 +149,7 @@ export function scaffoldRepertoireSong(root: string, title: string) {
     return { ok: false as const, message: DUPLICATE_TITLE_MESSAGE };
   }
 
-  const slug = repertoireSlug(trimmed);
+  const slug = sheetSlug(trimmed);
   if (!slug) return { ok: false as const, message: "폴더 이름으로 쓸 수 없는 제목입니다." };
   const dir = path.join(root, slug);
   if (fs.existsSync(dir)) return { ok: false as const, message: "같은 폴더가 이미 있습니다." };
@@ -173,7 +163,7 @@ export function scaffoldRepertoireSong(root: string, title: string) {
     youtubeUrl: "",
     memo: "",
     categories: emptyCategories(),
-    sheets: [],
+    sheets: {},
   };
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "song.json"), `${JSON.stringify(song, null, 2)}\n`);
@@ -195,7 +185,7 @@ export function duplicateTitleMessage(db: DatabaseSync, title: string, exceptId?
   return null;
 }
 
-export function syncRepertoire(db: DatabaseSync, root = repertoireRoot(), warn: (message: string) => void = console.warn) {
+export function syncSheetCatalog(db: DatabaseSync, root = sheetCatalogRoot(), warn: (message: string) => void = console.warn) {
   const loaded = loadCatalog(root);
   for (const issue of loaded.issues) warn(`고정 곡 ${issue.slug}: ${issue.message}`);
 
@@ -253,6 +243,36 @@ export function syncRepertoire(db: DatabaseSync, root = repertoireRoot(), warn: 
     }
     throw error;
   }
+}
+
+function sheetSlug(title: string) {
+  return title
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[\\/:*?"<>|]/g, "")
+    .replace(/^\.+$/, "")
+    .slice(0, 80);
+}
+
+function fileStamps(dir: string, prefix = ""): string[] {
+  if (!fs.existsSync(dir)) return [];
+  const names = fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith("."))
+    .sort((left, right) => left.name.localeCompare(right.name));
+  const stamps: string[] = [];
+  for (const entry of names) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      stamps.push(...fileStamps(full, rel));
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const stat = fs.statSync(full);
+    stamps.push(`${rel}:${stat.mtimeMs}:${stat.size}`);
+  }
+  return stamps;
 }
 
 function upsertSong(db: DatabaseSync, song: CatalogSong) {
@@ -355,14 +375,20 @@ function syncSheets(db: DatabaseSync, song: CatalogSong, now: number) {
           id, song_id, stored_name, original_name, mime, label, sheet_key, created_at, catalog_file
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
-      ).run(crypto.randomUUID(), song.id, sheet.file, sheet.label, sheet.mime, sheet.label, sheet.key, now, sheet.file);
+      ).run(crypto.randomUUID(), song.id, sheet.file, sheet.file.split("/").at(-1) ?? sheet.file, sheet.mime, sheet.label, sheet.key, now, sheet.file);
       continue;
     }
-    if (found.label === sheet.label && found.sheetKey === sheet.key && found.mime === sheet.mime && found.originalName === sheet.label) {
+    const originalName = sheet.file.split("/").at(-1) ?? sheet.file;
+    if (
+      found.label === sheet.label &&
+      found.sheetKey === sheet.key &&
+      found.mime === sheet.mime &&
+      found.originalName === originalName
+    ) {
       continue;
     }
     db.prepare("UPDATE sheets SET original_name = ?, mime = ?, label = ?, sheet_key = ? WHERE id = ?").run(
-      sheet.label,
+      originalName,
       sheet.mime,
       sheet.label,
       sheet.key,
@@ -418,34 +444,65 @@ function readSongFolder(root: string, slug: string) {
     else youtubeUrl = href;
   }
 
-  const sheets: CatalogSheet[] = [];
-  if (!Array.isArray(record.sheets)) {
-    issues.push({ slug, message: "악보 목록을 확인해 주세요." });
-  } else {
-    const seen = new Set<string>();
-    for (const entry of record.sheets) {
-      const sheet = readSheetEntry(root, slug, entry, seen);
-      if (sheet.issue) issues.push({ slug, message: sheet.issue });
-      if (sheet.sheet) sheets.push(sheet.sheet);
-    }
-  }
+  const parsedSheets = readSheetMap(root, slug, record.sheets);
+  issues.push(...parsedSheets.issues.map((message) => ({ slug, message })));
 
   if (issues.length > 0) return { song: null, issues };
   return {
-    song: { slug, id, title, artist, originalKey, youtubeUrl, memo, categories, sheets },
+    song: {
+      slug,
+      id,
+      title,
+      artist,
+      originalKey,
+      youtubeUrl,
+      memo,
+      categories,
+      sheets: parsedSheets.sheets,
+    },
     issues,
   };
 }
 
-function readSheetEntry(root: string, slug: string, entry: unknown, seen: Set<string>) {
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-    return { sheet: null, issue: "악보 목록을 확인해 주세요." };
+function readSheetMap(root: string, slug: string, value: unknown) {
+  if (Array.isArray(value)) {
+    if (value.length === 0) return { sheets: [] as CatalogSheet[], issues: [] as string[] };
+    return { sheets: [] as CatalogSheet[], issues: ["악보는 키마다 파일 이름을 적어 주세요."] };
   }
-  const record = entry as Record<string, unknown>;
-  const file = typeof record.file === "string" ? record.file : "";
+  if (!value || typeof value !== "object") {
+    return { sheets: [] as CatalogSheet[], issues: ["악보 목록을 확인해 주세요."] };
+  }
+
+  const sheets: CatalogSheet[] = [];
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  const entries = Object.entries(value).sort(([left], [right]) => compareKeys(left, right));
+  for (const [rawKey, files] of entries) {
+    const key = canonicalKey(rawKey);
+    if (!key || key !== rawKey) {
+      issues.push("악보 키를 확인해 주세요.");
+      continue;
+    }
+    if (!Array.isArray(files) || files.length === 0) {
+      issues.push(`${key} 악보 파일을 적어 주세요.`);
+      continue;
+    }
+    for (const entry of files) {
+      const sheet = readSheetFile(root, slug, key, entry, seen);
+      if (sheet.issue) issues.push(sheet.issue);
+      if (sheet.sheet) sheets.push(sheet.sheet);
+    }
+  }
+  return { sheets, issues };
+}
+
+function readSheetFile(root: string, slug: string, key: string, entry: unknown, seen: Set<string>) {
+  if (typeof entry !== "string") return { sheet: null, issue: `${key} 악보 파일을 확인해 주세요.` };
+  const file = entry;
   if (!file || file !== path.basename(file)) return { sheet: null, issue: "악보 파일 이름이 올바르지 않습니다." };
-  if (seen.has(file)) return { sheet: null, issue: "같은 악보 파일이 두 번 적혀 있습니다." };
-  seen.add(file);
+  const relative = `${key}/${file}`;
+  if (seen.has(relative)) return { sheet: null, issue: "같은 악보 파일이 두 번 적혀 있습니다." };
+  seen.add(relative);
 
   const extension = path.extname(file).toLowerCase();
   const mime = SHEET_EXTENSIONS[extension];
@@ -453,17 +510,14 @@ function readSheetEntry(root: string, slug: string, entry: unknown, seen: Set<st
 
   let full: string;
   try {
-    full = catalogSheetAbsolutePath(root, slug, file);
+    full = catalogSheetAbsolutePath(root, slug, relative);
   } catch {
     return { sheet: null, issue: "악보 파일 이름이 올바르지 않습니다." };
   }
   if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return { sheet: null, issue: "악보 파일이 없습니다." };
   if (fs.statSync(full).size > MAX_SHEET_BYTES) return { sheet: null, issue: "악보는 20MB 이하만 올릴 수 있습니다." };
 
-  const label = typeof record.label === "string" && record.label.trim() ? record.label.trim() : "악보";
+  const label = path.basename(file, path.extname(file)) || "악보";
   if (label.length > 80) return { sheet: null, issue: "악보 이름은 80자 이하로 적어 주세요." };
-  const key = typeof record.key === "string" ? record.key.trim() : "";
-  if (key && !parseKey(key)) return { sheet: null, issue: "악보 키를 확인해 주세요." };
-
-  return { sheet: { file, label, key, mime }, issue: null };
+  return { sheet: { file: relative, label, key, mime }, issue: null };
 }

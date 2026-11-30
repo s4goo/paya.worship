@@ -4,16 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, it } from "node:test";
+import { defaultSheetKey } from "./sheet-keys.ts";
 import {
   DUPLICATE_TITLE_MESSAGE,
   FIXED_SONG_MESSAGE,
   duplicateTitleMessage,
   fixedSongMessage,
   loadCatalog,
-  repertoireRevision,
-  scaffoldRepertoireSong,
-  syncRepertoire,
-} from "./repertoire.ts";
+  scaffoldSheetSong,
+  sheetCatalogRevision,
+  syncSheetCatalog,
+} from "./sheet-catalog.ts";
 
 const SONG_ID = "6f0c9a2e-7b14-4d3a-8e21-9c5b0a1d2e3f";
 const OTHER_ID = "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
@@ -26,17 +27,19 @@ const PNG = Buffer.from(
 const roots: string[] = [];
 
 function tempRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "paya-repertoire-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "paya-sheets-"));
   roots.push(root);
   return root;
 }
 
-function writeSong(root: string, slug: string, song: unknown, sheets: Record<string, Buffer> = { "lead.png": PNG }) {
+function writeSong(root: string, slug: string, song: unknown, sheets: Record<string, Buffer> = { "G/lead.png": PNG }) {
   const dir = path.join(root, slug);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "song.json"), JSON.stringify(song));
   for (const [name, bytes] of Object.entries(sheets)) {
-    fs.writeFileSync(path.join(dir, name), bytes);
+    const full = path.join(dir, name);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(full, bytes);
   }
 }
 
@@ -48,7 +51,7 @@ function baseSong(overrides: Record<string, unknown> = {}) {
     originalKey: "G",
     youtubeUrl: "",
     memo: "",
-    sheets: [{ file: "lead.png", label: "악보", key: "G" }],
+    sheets: { G: ["lead.png"] },
     ...overrides,
   };
 }
@@ -130,6 +133,34 @@ describe("loadCatalog", () => {
     assert.match(invalid.issues[0]?.message ?? "", /빠르기/);
   });
 
+  it("reads every key and keeps the same file name in each key", () => {
+    const root = tempRoot();
+    writeSong(
+      root,
+      "morning",
+      baseSong({ originalKey: "Ab", sheets: { Ab: ["1.png", "2.png"], G: ["1.png"] } }),
+      { "Ab/1.png": PNG, "Ab/2.png": PNG, "G/1.png": PNG },
+    );
+    const loaded = loadCatalog(root);
+    assert.equal(loaded.issues.length, 0);
+    assert.deepEqual(
+      loaded.songs[0]?.sheets.map((sheet) => [sheet.key, sheet.file, sheet.label]),
+      [
+        ["G", "G/1.png", "1"],
+        ["Ab", "Ab/1.png", "1"],
+        ["Ab", "Ab/2.png", "2"],
+      ],
+    );
+  });
+
+  it("rejects a key that is not written the way the app spells it", () => {
+    const root = tempRoot();
+    writeSong(root, "morning", baseSong({ sheets: { ab: ["lead.png"] } }), { "ab/lead.png": PNG });
+    const loaded = loadCatalog(root);
+    assert.equal(loaded.songs.length, 0);
+    assert.match(loaded.issues[0]?.message ?? "", /악보 키/);
+  });
+
   it("rejects two fixed songs with the same title", () => {
     const root = tempRoot();
     writeSong(root, "one", baseSong());
@@ -140,58 +171,86 @@ describe("loadCatalog", () => {
   });
 });
 
-describe("repertoireRevision", () => {
+describe("defaultSheetKey", () => {
+  it("opens the preferred key and falls back to the original key", () => {
+    const sheets = [{ sheetKey: "Ab" }, { sheetKey: "G" }];
+    assert.equal(defaultSheetKey(sheets, "G", "Ab"), "G");
+    assert.equal(defaultSheetKey(sheets, "C", "Ab"), "Ab");
+    assert.equal(defaultSheetKey(sheets, "C", "D"), "G");
+    assert.equal(defaultSheetKey([], "G", "G"), "");
+  });
+});
+
+describe("sheetCatalogRevision", () => {
   it("changes when a song file changes", () => {
     const root = tempRoot();
     writeSong(root, "slow", baseSong({ categories: { tempo: "느린곡" } }));
-    const before = repertoireRevision(root);
+    const before = sheetCatalogRevision(root);
     writeSong(root, "slow", baseSong({ title: "아침을 열며 2", categories: { tempo: "빠른곡" } }));
-    assert.notEqual(repertoireRevision(root), before);
+    assert.notEqual(sheetCatalogRevision(root), before);
+  });
+
+  it("changes when a key image changes", () => {
+    const root = tempRoot();
+    writeSong(root, "slow", baseSong());
+    const before = sheetCatalogRevision(root);
+    writeSong(root, "slow", baseSong(), { "G/lead.png": Buffer.from("different") });
+    assert.notEqual(sheetCatalogRevision(root), before);
   });
 });
 
-describe("scaffoldRepertoireSong", () => {
+describe("scaffoldSheetSong", () => {
   it("does not create a second folder with the same title", () => {
     const root = tempRoot();
-    const created = scaffoldRepertoireSong(root, "아침을 열며");
+    const created = scaffoldSheetSong(root, "아침을 열며");
     assert.equal(created.ok, true);
-    const again = scaffoldRepertoireSong(root, " 아침을 열며 ");
+    const again = scaffoldSheetSong(root, " 아침을 열며 ");
     assert.deepEqual(again, { ok: false, message: DUPLICATE_TITLE_MESSAGE });
+    if (created.ok) {
+      const song = JSON.parse(fs.readFileSync(path.join(root, created.slug, "song.json"), "utf8")) as { sheets: unknown };
+      assert.deepEqual(song.sheets, {});
+    }
   });
 });
 
-describe("syncRepertoire", () => {
-  it("inserts a fixed song and keeps the same sheet when run again", () => {
+describe("syncSheetCatalog", () => {
+  it("keeps the original-key sheet and adds another key beside it", () => {
     const root = tempRoot();
     const db = openDb();
     writeSong(root, "morning", baseSong());
     const logs: string[] = [];
-    syncRepertoire(db, root, (message) => logs.push(message));
+    syncSheetCatalog(db, root, (message) => logs.push(message));
     const song = songRow(db);
     assert.equal(song?.title, "아침을 열며");
     assert.equal(song?.catalogSlug, "morning");
-    const firstSheets = db.prepare("SELECT id, catalog_file AS catalogFile, label FROM sheets").all() as {
+    const firstSheets = db.prepare("SELECT id, catalog_file AS catalogFile, sheet_key AS sheetKey, label FROM sheets").all() as {
       id: string;
       catalogFile: string;
+      sheetKey: string;
       label: string;
     }[];
     assert.equal(firstSheets.length, 1);
-    assert.equal(firstSheets[0]?.catalogFile, "lead.png");
+    assert.equal(firstSheets[0]?.catalogFile, "G/lead.png");
+    assert.equal(firstSheets[0]?.sheetKey, "G");
+    assert.equal(firstSheets[0]?.label, "lead");
     assert.equal(fixedSongMessage(db, SONG_ID), FIXED_SONG_MESSAGE);
 
-    const changed = baseSong({ title: "아침을 엽니다", artist: "인도", sheets: [{ file: "lead.png", label: "리드", key: "A" }] });
-    writeSong(root, "morning", changed);
-    syncRepertoire(db, root, (message) => logs.push(message));
+    writeSong(
+      root,
+      "morning",
+      baseSong({ title: "아침을 엽니다", artist: "인도", sheets: { G: ["lead.png"], Ab: ["other.png"] } }),
+      { "G/lead.png": PNG, "Ab/other.png": PNG },
+    );
+    syncSheetCatalog(db, root, (message) => logs.push(message));
     assert.equal(songRow(db)?.title, "아침을 엽니다");
-    const secondSheets = db.prepare("SELECT id, label, sheet_key AS sheetKey FROM sheets").all() as {
+    const secondSheets = db.prepare("SELECT id, catalog_file AS catalogFile, sheet_key AS sheetKey FROM sheets").all() as {
       id: string;
-      label: string;
+      catalogFile: string;
       sheetKey: string;
     }[];
-    assert.equal(secondSheets.length, 1);
-    assert.equal(secondSheets[0]?.id, firstSheets[0]?.id);
-    assert.equal(secondSheets[0]?.label, "리드");
-    assert.equal(secondSheets[0]?.sheetKey, "A");
+    assert.equal(secondSheets.length, 2);
+    assert.equal(secondSheets.find((sheet) => sheet.catalogFile === "G/lead.png")?.id, firstSheets[0]?.id);
+    assert.equal(secondSheets.some((sheet) => sheet.sheetKey === "Ab" && sheet.catalogFile === "Ab/other.png"), true);
     assert.deepEqual(logs, []);
     db.close();
   });
@@ -209,7 +268,7 @@ describe("syncRepertoire", () => {
     ).run(OTHER_ID, now, now);
     writeSong(root, "morning", baseSong());
     const logs: string[] = [];
-    syncRepertoire(db, root, (message) => logs.push(message));
+    syncSheetCatalog(db, root, (message) => logs.push(message));
     assert.equal(songRow(db), undefined);
     assert.equal(songRow(db, OTHER_ID)?.title, "아침을 열며");
     assert.equal(logs.length, 1);
@@ -224,7 +283,7 @@ describe("syncRepertoire", () => {
     const db = openDb();
     writeSong(root, "morning", baseSong());
     writeSong(root, "walk", baseSong({ id: OTHER_ID, title: "함께 걷는 길" }));
-    syncRepertoire(db, root, () => {});
+    syncSheetCatalog(db, root, () => {});
     const now = Date.now();
     db.prepare(
       `
@@ -242,7 +301,7 @@ describe("syncRepertoire", () => {
     fs.rmSync(path.join(root, "morning"), { recursive: true, force: true });
     fs.rmSync(path.join(root, "walk"), { recursive: true, force: true });
     const logs: string[] = [];
-    syncRepertoire(db, root, (message) => logs.push(message));
+    syncSheetCatalog(db, root, (message) => logs.push(message));
     assert.equal(songRow(db)?.catalogSlug, "morning");
     assert.equal(songRow(db, OTHER_ID), undefined);
     assert.equal(logs.some((message) => message.includes("콘티에 들어 있어서")), true);

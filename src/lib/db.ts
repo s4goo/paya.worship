@@ -2,13 +2,13 @@ import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { ensureDataDirs, dataRoot } from "@/lib/files";
-import { repertoireRevision, syncRepertoire } from "@/lib/repertoire";
+import { sheetCatalogRevision, syncSheetCatalog } from "@/lib/sheet-catalog";
 import { seedIfNeeded } from "@/lib/seed";
 
 const globalForDb = globalThis as unknown as {
   payaDb?: DatabaseSync;
   payaSeeded?: boolean;
-  payaRepertoireRevision?: string;
+  payaSheetCatalogRevision?: string;
 };
 
 const SCHEMA = `
@@ -97,10 +97,10 @@ export function getDb() {
     seedIfNeeded(globalForDb.payaDb);
     globalForDb.payaSeeded = true;
   }
-  const revision = repertoireRevision();
-  if (globalForDb.payaRepertoireRevision !== revision) {
-    syncRepertoire(globalForDb.payaDb);
-    globalForDb.payaRepertoireRevision = revision;
+  const revision = sheetCatalogRevision();
+  if (globalForDb.payaSheetCatalogRevision !== revision) {
+    syncSheetCatalog(globalForDb.payaDb);
+    globalForDb.payaSheetCatalogRevision = revision;
   }
   return globalForDb.payaDb;
 }
