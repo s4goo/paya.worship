@@ -10,19 +10,17 @@ import type { ActionResult, Sheet } from "@/lib/types";
 
 export async function uploadSheet(formData: FormData): Promise<ActionResult<Sheet>> {
   const songId = String(formData.get("songId") ?? "");
-  const label = String(formData.get("label") ?? "").trim() || "악보";
   const sheetKey = String(formData.get("sheetKey") ?? "").trim();
   const file = formData.get("file");
 
   if (!isId(songId)) return { ok: false, message: "곡을 찾지 못했습니다." };
   if (!(file instanceof File) || file.size === 0) return { ok: false, message: "악보 파일을 선택해 주세요." };
   if (file.size > MAX_SHEET_BYTES) return { ok: false, message: "악보는 20MB 이하만 올릴 수 있습니다." };
-  if (label.length > 80) return { ok: false, message: "악보 이름은 80자 이하로 적어 주세요." };
   if (sheetKey && !parseKey(sheetKey)) return { ok: false, message: "악보 키를 확인해 주세요." };
 
   const extension = path.extname(file.name).toLowerCase();
   const mime = SHEET_EXTENSIONS[extension];
-  if (!mime) return { ok: false, message: "PDF, PNG, JPG, WEBP 파일만 올릴 수 있습니다." };
+  if (!mime) return { ok: false, message: "PNG, JPG, WEBP, GIF 이미지만 올릴 수 있습니다." };
   const song = getDb().prepare("SELECT id FROM songs WHERE id = ?").get(songId);
   if (!song) return { ok: false, message: "곡을 찾지 못했습니다." };
 
@@ -40,7 +38,7 @@ export async function uploadSheet(formData: FormData): Promise<ActionResult<Shee
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       `,
       )
-      .run(id, songId, storedName, originalName, mime, label, sheetKey, createdAt);
+      .run(id, songId, storedName, originalName, mime, originalName, sheetKey, createdAt);
   } catch (error) {
     removeSheetFile(storedName);
     throw error;
@@ -48,7 +46,7 @@ export async function uploadSheet(formData: FormData): Promise<ActionResult<Shee
   refreshApp();
   return {
     ok: true,
-    data: { id, songId, originalName, mime, label, sheetKey, createdAt },
+    data: { id, songId, originalName, mime, label: originalName, sheetKey, createdAt },
   };
 }
 

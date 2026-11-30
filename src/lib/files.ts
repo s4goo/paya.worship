@@ -3,11 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 
 export const SHEET_EXTENSIONS: Record<string, string> = {
-  ".pdf": "application/pdf",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
+  ".gif": "image/gif",
 };
 
 export const MAX_SHEET_BYTES = 20 * 1024 * 1024;

@@ -37,7 +37,7 @@ function SheetStage({ sheets }: { sheets: Sheet[] }) {
   const [sheetId, setSheetId] = useState(sheets[0]?.id ?? "");
   const sheet = sheets.find((item) => item.id === sheetId) ?? sheets[0];
   if (!sheet) {
-    return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 PDF나 이미지를 올려 주세요.</p>;
+    return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 이미지를 올려 주세요.</p>;
   }
   const image = sheet.mime.startsWith("image/");
   return (
@@ -51,7 +51,7 @@ function SheetStage({ sheets }: { sheets: Sheet[] }) {
               onClick={() => setSheetId(item.id)}
               className={`min-h-11 shrink-0 border px-3 text-sm font-semibold ${item.id === sheet.id ? "border-ink bg-wash" : "border-line"}`}
             >
-              {item.label}
+              {item.originalName}
             </button>
           ))}
         </div>
@@ -60,9 +60,9 @@ function SheetStage({ sheets }: { sheets: Sheet[] }) {
         {image ? (
           // Local sheet uploads have no fixed remote size.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/sheets/${sheet.id}`} alt={sheet.label} className="max-h-[70vh] w-full object-contain" />
+          <img src={`/api/sheets/${sheet.id}`} alt={sheet.originalName} className="max-h-[70vh] w-full object-contain" />
         ) : (
-          <iframe title={sheet.label} src={`/api/sheets/${sheet.id}`} className="h-[70vh] w-full" />
+          <iframe title={sheet.originalName} src={`/api/sheets/${sheet.id}`} className="h-[70vh] w-full" />
         )}
       </div>
     </div>

@@ -307,7 +307,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {item.sheets.map((sheet) => (
                 <a key={sheet.id} className="text-sm font-semibold text-chord" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
-                  {sheet.label}
+                  {sheet.originalName}
                 </a>
               ))}
               <Button
