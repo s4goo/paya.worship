@@ -3,7 +3,7 @@
 import { formatKeyShift, MAJOR_KEYS, MINOR_KEYS, stepKey } from "@/lib/transpose";
 
 const stepButton =
-  "flex w-11 items-center justify-center border border-ink bg-sheet text-2xl leading-none hover:bg-wash";
+  "flex h-12 w-12 shrink-0 items-center justify-center border border-ink bg-sheet text-2xl leading-none hover:bg-wash";
 
 export function KeyStepper({
   value,
@@ -18,7 +18,7 @@ export function KeyStepper({
   const shift = referenceKey ? formatKeyShift(referenceKey, value) : null;
 
   return (
-    <div className="flex items-stretch gap-2">
+    <div className="flex max-w-full flex-wrap items-stretch gap-2">
       <div className="flex items-stretch">
         <button type="button" className={stepButton} onClick={() => onChange(stepKey(value, -1))} aria-label="키를 반음 내리기">
           −
@@ -33,7 +33,7 @@ export function KeyStepper({
       </div>
       <select
         aria-label="키 직접 선택"
-        className="border border-line bg-sheet px-2 py-2 text-sm"
+        className="h-12 min-w-28 flex-1 border border-line bg-sheet px-2 text-sm sm:flex-none"
         value={known.has(value) ? value : ""}
         onChange={(event) => onChange(event.target.value)}
       >

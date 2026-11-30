@@ -25,10 +25,15 @@
   --radius-sm: 2px;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   background: var(--table);
   color: var(--ink);
   font-family: var(--font-sans);
+  overflow-wrap: break-word;
 }
 
 ::selection {
@@ -37,6 +42,7 @@ body {
 
 .field {
   width: 100%;
+  max-width: 100%;
   border: 1px solid var(--line);
   border-radius: 2px;
   background: var(--sheet);

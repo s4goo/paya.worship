@@ -28,20 +28,20 @@ export function FlowEditor({
         {flow.map((id, index) => {
           const section = sections.find((item) => item.id === id);
           return (
-            <div key={`${id}-${index}`} className="flex items-center border border-line bg-sheet">
+            <div key={`${id}-${index}`} className="flex w-full items-stretch border border-line bg-sheet sm:w-auto">
               <button
                 type="button"
-                className="px-2 py-1 text-sm disabled:opacity-30"
+                className="min-h-11 min-w-11 px-3 text-sm disabled:opacity-30"
                 onClick={() => move(index, -1)}
                 disabled={index === 0}
                 aria-label="앞으로"
               >
                 앞
               </button>
-              <span className="border-x border-line px-2 py-1 text-sm font-semibold">{section?.label ?? "없는 섹션"}</span>
+              <span className="flex min-w-0 flex-1 items-center border-x border-line px-3 text-sm font-semibold sm:flex-none">{section?.label ?? "없는 섹션"}</span>
               <button
                 type="button"
-                className="px-2 py-1 text-sm disabled:opacity-30"
+                className="min-h-11 min-w-11 px-3 text-sm disabled:opacity-30"
                 onClick={() => move(index, 1)}
                 disabled={index === flow.length - 1}
                 aria-label="뒤로"
@@ -50,7 +50,7 @@ export function FlowEditor({
               </button>
               <button
                 type="button"
-                className="border-l border-line px-2 py-1 text-sm text-muted"
+                className="min-h-11 border-l border-line px-3 text-sm text-muted"
                 onClick={() => onChange(flow.filter((_, stepIndex) => stepIndex !== index))}
                 aria-label={`${section?.label ?? "섹션"} 빼기`}
               >
@@ -68,7 +68,7 @@ export function FlowEditor({
               key={section.id}
               type="button"
               onClick={() => onChange([...flow, section.id])}
-              className="border border-line bg-sheet px-2.5 py-1.5 text-sm hover:bg-wash"
+              className="min-h-11 border border-line bg-sheet px-3 text-sm hover:bg-wash"
             >
               + {section.label}
               <span className="ml-1 text-muted">({meta.ko})</span>

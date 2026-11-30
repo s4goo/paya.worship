@@ -129,8 +129,8 @@ export function SongEditor({ song }: { song: SongDetail }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
-        <div className="order-2 space-y-6 lg:order-1">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(18rem,0.85fr)]">
+        <div className="order-2 space-y-6 xl:order-1">
           <section>
             <div className="grid gap-4">
               <label className="block">
@@ -248,9 +248,9 @@ export function SongEditor({ song }: { song: SongDetail }) {
           </section>
         </div>
 
-        <aside className="order-1 lg:order-2">
-          <div className="space-y-4 lg:sticky lg:top-20">
-            <section className="lg:border-l lg:border-line lg:pl-6">
+        <aside className="order-1 xl:order-2">
+          <div className="space-y-4 xl:sticky xl:top-6">
+            <section className="border-t border-line pt-5 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold">미리보기</h2>
@@ -285,11 +285,11 @@ export function SongEditor({ song }: { song: SongDetail }) {
 
       <SheetPanel songId={song.id} sheets={song.sheets} />
 
-      <div className="sticky bottom-0 z-10 -mx-5 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-sheet px-5 py-3 sm:-mx-8 sm:px-8">
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-8 lg:flex-row lg:items-center lg:justify-between lg:px-8">
         <p className={`text-sm ${message ? "text-danger" : "text-muted"}`}>
           {message ?? (dirty ? "아직 저장하지 않은 수정이 있습니다." : "곡 정보가 저장되어 있습니다. 악보는 올리면 바로 저장됩니다.")}
         </p>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2 lg:flex">
           <Button tone="danger" onClick={remove}>
             곡 삭제
           </Button>

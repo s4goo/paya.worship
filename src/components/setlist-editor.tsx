@@ -147,8 +147,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             해 주세요.
           </p>
         ) : (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <select className="field max-w-md" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <select className="field w-full sm:max-w-md" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
               {songs.map((song) => (
                 <option key={song.id} value={song.id}>
                   {song.title}, {song.originalKey}
@@ -164,6 +164,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   return result;
                 });
               }}
+              className="w-full sm:w-auto"
             >
               콘티에 추가
             </Button>
@@ -180,12 +181,12 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex gap-3">
                 <div className="flex flex-col gap-1">
-                  <Button tone="ghost" className="h-9 w-9 px-0" onClick={() => move(index, -1)} disabled={index === 0} aria-label="곡을 위로">
+                  <Button tone="ghost" className="h-11 w-11 px-0" onClick={() => move(index, -1)} disabled={index === 0} aria-label="곡을 위로">
                     ↑
                   </Button>
                   <Button
                     tone="ghost"
-                    className="h-9 w-9 px-0"
+                    className="h-11 w-11 px-0"
                     onClick={() => move(index, 1)}
                     disabled={index === items.length - 1}
                     aria-label="곡을 아래로"

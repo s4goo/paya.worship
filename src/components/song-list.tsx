@@ -29,14 +29,14 @@ export function SongList({ songs }: { songs: SongSummary[] }) {
       <ul className="mt-4">
         {filtered.map((song) => (
           <li key={song.id} className="border-t border-line">
-            <Link href={`/songs/${song.id}`} className="flex items-baseline justify-between gap-4 py-3 hover:bg-wash">
-              <span>
+            <Link href={`/songs/${song.id}`} className="flex min-h-14 items-center justify-between gap-4 py-3 hover:bg-wash">
+              <span className="min-w-0">
                 <span className="block text-lg font-semibold">{song.title}</span>
                 <span className="mt-1 block text-sm text-muted">
                   {song.artist || "아티스트 없음"}, 섹션 {song.sectionCount}, 악보 {song.sheetCount}
                 </span>
               </span>
-              <span className="font-bold text-chord">{song.originalKey}</span>
+              <span className="shrink-0 font-bold text-chord">{song.originalKey}</span>
             </Link>
           </li>
         ))}
