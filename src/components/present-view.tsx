@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
+import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { formatServiceDate } from "@/lib/format";
 import { partLabel, type Part } from "@/lib/parts";
@@ -69,9 +70,27 @@ function SheetStage({ sheets }: { sheets: Sheet[] }) {
 }
 
 export function PresentView({ setlist }: { setlist: SetlistDetail }) {
+  useRefreshOnShow();
   const { enqueue, error } = useSaveQueue();
   const itemsRef = useRef(setlist.items);
   const [items, setItems] = useState(setlist.items);
+
+  useEffect(() => {
+    setItems((current) => {
+      const byId = new Map(setlist.items.map((item) => [item.id, item]));
+      let changed = false;
+      const next = current.map((item) => {
+        const fresh = byId.get(item.id);
+        if (!fresh) return item;
+        if (fresh.youtubeUrl === item.youtubeUrl && JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets)) return item;
+        changed = true;
+        return { ...item, youtubeUrl: fresh.youtubeUrl, sheets: fresh.sheets, songTitle: fresh.songTitle, originalKey: fresh.originalKey };
+      });
+      if (!changed) return current;
+      itemsRef.current = next;
+      return next;
+    });
+  }, [setlist]);
   const [cursor, setCursor] = useState(0);
   const sequence = useMemo(() => buildSequence(items), [items]);
   const safeCursor = Math.min(cursor, Math.max(sequence.length - 1, 0));

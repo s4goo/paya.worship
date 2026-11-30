@@ -54,6 +54,7 @@ export function SongEditor({ song }: { song: SongDetail }) {
     }
     setBaseline(JSON.stringify(draft));
     setMessage(null);
+    router.refresh();
   }
 
   async function remove() {

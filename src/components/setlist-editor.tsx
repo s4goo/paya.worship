@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -17,14 +17,44 @@ import { Button, ButtonLink } from "@/components/button";
 import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
+import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { samePartOrder } from "@/lib/parts";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
 
+function withLatestSongs(current: SetlistItem[], incoming: SetlistItem[]) {
+  const byId = new Map(incoming.map((item) => [item.id, item]));
+  let changed = false;
+  const next = current.map((item) => {
+    const fresh = byId.get(item.id);
+    if (!fresh) return item;
+    const sameSong =
+      fresh.youtubeUrl === item.youtubeUrl &&
+      fresh.songTitle === item.songTitle &&
+      fresh.artist === item.artist &&
+      fresh.originalKey === item.originalKey &&
+      JSON.stringify(fresh.songFlow) === JSON.stringify(item.songFlow) &&
+      JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets);
+    if (sameSong) return item;
+    changed = true;
+    return {
+      ...item,
+      youtubeUrl: fresh.youtubeUrl,
+      songTitle: fresh.songTitle,
+      artist: fresh.artist,
+      originalKey: fresh.originalKey,
+      songFlow: fresh.songFlow,
+      sheets: fresh.sheets,
+    };
+  });
+  return changed ? next : current;
+}
+
 export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; songs: SongOption[] }) {
   const router = useRouter();
+  useRefreshOnShow();
   const { enqueue, error } = useSaveQueue();
   const itemsRef = useRef<SetlistItem[]>(setlist.items);
   const [items, setItems] = useState(setlist.items);
@@ -36,6 +66,14 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const [localError, setLocalError] = useState<string | null>(null);
   const playlistHref = youtubePlaylistHref(items.map((item) => item.youtubeUrl));
   const missingVideos = items.filter((item) => !youtubeVideoId(item.youtubeUrl)).length;
+
+  useEffect(() => {
+    setItems((current) => {
+      const next = withLatestSongs(current, setlist.items);
+      itemsRef.current = next;
+      return next;
+    });
+  }, [setlist]);
 
   function commit(next: SetlistItem[]) {
     itemsRef.current = next;
