@@ -32,36 +32,17 @@ export function SongList({ songs }: { songs: SongSummary[] }) {
         placeholder="제목, 아티스트, 키"
         aria-label="곡 검색"
       />
-      <div className="mt-3 grid gap-3 desktop:grid-cols-2">
+      <div className="mt-4 space-y-3">
         {SONG_CATEGORIES.map((category) => (
-          <label key={category.id} className="block">
-            <span className="mb-1 block text-sm text-muted">{category.label}</span>
-            <select
-              className="field"
-              aria-label={category.label}
-              value={categoryFilters[category.id] ?? ""}
-              onChange={(event) => setCategoryFilters({ ...categoryFilters, [category.id]: event.target.value })}
-            >
-              <option value="">전체</option>
-              {category.options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+          <FilterBadges
+            key={category.id}
+            label={category.label}
+            options={category.options}
+            selected={categoryFilters[category.id] ?? ""}
+            onSelect={(value) => setCategoryFilters({ ...categoryFilters, [category.id]: value })}
+          />
         ))}
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">키</span>
-          <select className="field" aria-label="키" value={keyFilter} onChange={(event) => setKeyFilter(event.target.value)}>
-            <option value="">전체</option>
-            {keys.map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FilterBadges label="키" options={keys} selected={keyFilter} onSelect={setKeyFilter} />
       </div>
       {songs.length === 0 ? (
         <p className="mt-4 text-sm text-muted">아직 곡이 없습니다. 첫 곡을 추가하면 섹션과 악보를 붙일 수 있습니다.</p>
@@ -84,6 +65,43 @@ export function SongList({ songs }: { songs: SongSummary[] }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function FilterBadges({
+  label,
+  options,
+  selected,
+  onSelect,
+}: {
+  label: string;
+  options: readonly string[];
+  selected: string;
+  onSelect: (value: string) => void;
+}) {
+  if (options.length === 0) return null;
+  return (
+    <div>
+      <p className="text-sm text-muted">{label}</p>
+      <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-label={label}>
+        {options.map((option) => {
+          const active = selected === option;
+          return (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={active}
+              className={`inline-flex min-h-9 items-center rounded-sm border px-3 text-sm font-semibold ${
+                active ? "border-ink bg-ink text-white" : "border-line bg-sheet text-ink hover:bg-wash"
+              }`}
+              onClick={() => onSelect(active ? "" : option)}
+            >
+              {option}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
