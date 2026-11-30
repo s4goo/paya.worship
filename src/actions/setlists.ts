@@ -1,0 +1,212 @@
+"use server";
+
+import type { SQLOutputValue } from "node:sqlite";
+import { redirect } from "next/navigation";
+import { getDb, withTransaction } from "@/lib/db";
+import { isIsoDate } from "@/lib/format";
+import { isId } from "@/lib/ids";
+import { getSong } from "@/lib/queries";
+import { refreshApp } from "@/lib/refresh";
+import { parseKey } from "@/lib/transpose";
+import type { ActionResult, SetlistItem, SetlistMeta } from "@/lib/types";
+
+type Row = Record<string, SQLOutputValue>;
+
+function text(value: SQLOutputValue | undefined) {
+  return typeof value === "string" ? value : "";
+}
+
+function touch(db: ReturnType<typeof getDb>, setlistId: string) {
+  db.prepare("UPDATE setlists SET updated_at = ? WHERE id = ?").run(Date.now(), setlistId);
+}
+
+export async function createSetlist(formData: FormData) {
+  const serviceDate = String(formData.get("serviceDate") ?? "");
+  const serviceLabel = String(formData.get("serviceLabel") ?? "").trim() || "주일예배";
+  let title = String(formData.get("title") ?? "").trim();
+  if (!isIsoDate(serviceDate)) throw new Error("예배 날짜를 확인해 주세요.");
+  if (serviceLabel.length > 40) throw new Error("예배 이름은 40자 이하로 적어 주세요.");
+  if (!title) title = `${serviceDate} ${serviceLabel}`;
+  if (title.length > 120) throw new Error("콘티 제목은 120자 이하로 적어 주세요.");
+
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  getDb()
+    .prepare(
+      `
+      INSERT INTO setlists (id, title, service_date, service_label, notes, created_at, updated_at)
+      VALUES (?, ?, ?, ?, '', ?, ?)
+    `,
+    )
+    .run(id, title, serviceDate, serviceLabel, now, now);
+  refreshApp();
+  redirect(`/setlists/${id}`);
+}
+
+export async function updateSetlistMeta(meta: SetlistMeta): Promise<ActionResult> {
+  if (!isId(meta.id)) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  const title = meta.title.trim();
+  const serviceLabel = meta.serviceLabel.trim();
+  if (!title) return { ok: false, message: "콘티 제목을 입력해 주세요." };
+  if (title.length > 120) return { ok: false, message: "콘티 제목은 120자 이하로 적어 주세요." };
+  if (!isIsoDate(meta.serviceDate)) return { ok: false, message: "예배 날짜를 확인해 주세요." };
+  if (!serviceLabel || serviceLabel.length > 40) return { ok: false, message: "예배 이름을 확인해 주세요." };
+  if (meta.notes.length > 2000) return { ok: false, message: "메모는 2000자 이하로 적어 주세요." };
+
+  const result = getDb()
+    .prepare(
+      `
+      UPDATE setlists
+      SET title = ?, service_date = ?, service_label = ?, notes = ?, updated_at = ?
+      WHERE id = ?
+    `,
+    )
+    .run(title, meta.serviceDate, serviceLabel, meta.notes.trim(), Date.now(), meta.id);
+  if (Number(result.changes) === 0) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function deleteSetlist(setlistId: string): Promise<ActionResult> {
+  if (!isId(setlistId)) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  const result = getDb().prepare("DELETE FROM setlists WHERE id = ?").run(setlistId);
+  if (Number(result.changes) === 0) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function addSetlistItem(setlistId: string, songId: string): Promise<ActionResult<SetlistItem>> {
+  if (!isId(setlistId) || !isId(songId)) return { ok: false, message: "곡을 콘티에 넣지 못했습니다." };
+  const song = await getSong(songId);
+  if (!song) return { ok: false, message: "곡을 찾지 못했습니다." };
+
+  const itemId = crypto.randomUUID();
+  const inserted = withTransaction((db) => {
+    const setlist = db.prepare("SELECT id FROM setlists WHERE id = ?").get(setlistId);
+    if (!setlist) return false;
+    const order = db
+      .prepare("SELECT COALESCE(MAX(sort_order), -1) AS maxOrder FROM setlist_items WHERE setlist_id = ?")
+      .get(setlistId) as Row;
+    db.prepare(
+      `
+      INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, flow, notes)
+      VALUES (?, ?, ?, ?, ?, ?, '')
+    `,
+    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, JSON.stringify(song.flow));
+    touch(db, setlistId);
+    return true;
+  });
+  if (!inserted) return { ok: false, message: "콘티를 찾지 못했습니다." };
+
+  refreshApp();
+  const item: SetlistItem = {
+    id: itemId,
+    songId: song.id,
+    sortOrder: 0,
+    performanceKey: song.originalKey,
+    flow: song.flow,
+    notes: "",
+    songTitle: song.title,
+    artist: song.artist,
+    originalKey: song.originalKey,
+    chartKey: song.chartKey,
+    songFlow: song.flow,
+    sections: song.sections,
+    sheets: song.sheets,
+  };
+  return { ok: true, data: item };
+}
+
+export async function removeSetlistItem(itemId: string): Promise<ActionResult> {
+  if (!isId(itemId)) return { ok: false, message: "곡을 빼지 못했습니다." };
+  const removed = withTransaction((db) => {
+    const row = db.prepare("SELECT setlist_id AS setlistId FROM setlist_items WHERE id = ?").get(itemId) as
+      | Row
+      | undefined;
+    if (!row) return false;
+    const setlistId = text(row.setlistId);
+    db.prepare("DELETE FROM setlist_items WHERE id = ?").run(itemId);
+    const remaining = db
+      .prepare("SELECT id FROM setlist_items WHERE setlist_id = ? ORDER BY sort_order, rowid")
+      .all(setlistId) as Row[];
+    const update = db.prepare("UPDATE setlist_items SET sort_order = ? WHERE id = ?");
+    remaining.forEach((item, index) => update.run(index, text(item.id)));
+    touch(db, setlistId);
+    return true;
+  });
+  if (!removed) return { ok: false, message: "콘티에서 곡을 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function reorderSetlistItems(setlistId: string, orderedIds: string[]): Promise<ActionResult> {
+  if (!isId(setlistId) || orderedIds.some((id) => !isId(id))) {
+    return { ok: false, message: "순서를 저장하지 못했습니다." };
+  }
+  const saved = withTransaction((db) => {
+    const rows = db.prepare("SELECT id FROM setlist_items WHERE setlist_id = ?").all(setlistId) as Row[];
+    const existing = new Set(rows.map((row) => text(row.id)));
+    if (existing.size !== orderedIds.length || orderedIds.some((id) => !existing.has(id))) return false;
+    const update = db.prepare("UPDATE setlist_items SET sort_order = ? WHERE id = ?");
+    orderedIds.forEach((id, index) => update.run(index, id));
+    touch(db, setlistId);
+    return true;
+  });
+  if (!saved) return { ok: false, message: "순서를 저장하지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function setItemKey(itemId: string, key: string): Promise<ActionResult> {
+  if (!isId(itemId) || !parseKey(key)) return { ok: false, message: "키를 확인해 주세요." };
+  const saved = withTransaction((db) => {
+    const row = db.prepare("SELECT setlist_id AS setlistId FROM setlist_items WHERE id = ?").get(itemId) as
+      | Row
+      | undefined;
+    if (!row) return false;
+    db.prepare("UPDATE setlist_items SET performance_key = ? WHERE id = ?").run(key, itemId);
+    touch(db, text(row.setlistId));
+    return true;
+  });
+  if (!saved) return { ok: false, message: "콘티에서 곡을 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function setItemFlow(itemId: string, flow: string[]): Promise<ActionResult> {
+  if (!isId(itemId) || flow.length > 200 || flow.some((step) => !isId(step))) {
+    return { ok: false, message: "순서를 저장하지 못했습니다." };
+  }
+  const saved = withTransaction((db) => {
+    const row = db
+      .prepare("SELECT setlist_id AS setlistId, song_id AS songId FROM setlist_items WHERE id = ?")
+      .get(itemId) as Row | undefined;
+    if (!row) return false;
+    const sections = db.prepare("SELECT id FROM sections WHERE song_id = ?").all(text(row.songId)) as Row[];
+    const allowed = new Set(sections.map((section) => text(section.id)));
+    const clean = flow.filter((step) => allowed.has(step));
+    db.prepare("UPDATE setlist_items SET flow = ? WHERE id = ?").run(JSON.stringify(clean), itemId);
+    touch(db, text(row.setlistId));
+    return true;
+  });
+  if (!saved) return { ok: false, message: "순서를 저장하지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function setItemNotes(itemId: string, notes: string): Promise<ActionResult> {
+  if (!isId(itemId)) return { ok: false, message: "메모를 저장하지 못했습니다." };
+  if (notes.length > 500) return { ok: false, message: "곡 메모는 500자 이하로 적어 주세요." };
+  const saved = withTransaction((db) => {
+    const row = db.prepare("SELECT setlist_id AS setlistId FROM setlist_items WHERE id = ?").get(itemId) as
+      | Row
+      | undefined;
+    if (!row) return false;
+    db.prepare("UPDATE setlist_items SET notes = ? WHERE id = ?").run(notes.trim(), itemId);
+    touch(db, text(row.setlistId));
+    return true;
+  });
+  if (!saved) return { ok: false, message: "메모를 저장하지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}

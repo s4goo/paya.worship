@@ -1,26 +1,56 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --table: #d5dae0;
+  --sheet: #ffffff;
+  --wash: #e7eaee;
+  --ink: #1b1e23;
+  --muted: #3f4752;
+  --line: #c5ccd4;
+  --chord: #163f9a;
+  --danger: #8f1d2c;
+  color-scheme: light;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-table: var(--table);
+  --color-sheet: var(--sheet);
+  --color-wash: var(--wash);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-chord: var(--chord);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-plex), "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+  --radius-sm: 2px;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--table);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+::selection {
+  background: #d5e1f6;
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--sheet);
+  padding: 0.55rem 0.7rem;
+  color: var(--ink);
+}
+
+textarea.field {
+  min-height: 8.5rem;
+  resize: vertical;
+  line-height: 1.65;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }

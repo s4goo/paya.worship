@@ -1,36 +1,58 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Paya
 
-## Getting Started
+찬양팀이 주간 예배 콘티를 만들고, 곡과 악보를 관리하는 앱의 기본 골격입니다. 지금은 로그인 없이 이 컴퓨터에서 돌아갑니다.
 
-First, run the development server:
+## 흐름
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+1. **곡**에서 곡을 추가하고 Verse, Chorus, Bridge 같은 섹션과 코드를 적습니다. 코드는 `[G]가사`처럼 적습니다.
+2. 악보 PDF나 이미지를 곡에 올려 둡니다.
+3. **콘티**에서 예배 날짜를 만들고 곡을 올립니다. 곡 순서는 ↑ ↓, 섹션 순서는 ← → 입니다. 같은 후렴을 여러 번 넣을 수 있습니다.
+4. **크게 보기**에서 섹션을 넘깁니다. 키는 − / + 또는 ↑ ↓ 입니다. 코드는 곡에 적힌 기준 키에서 그 예배 키로 계산됩니다.
+
+곡 자체의 코드를 다른 키로 다시 적고 싶을 때는 곡 화면의 미리보기에서 `코드를 …로 옮겨 적기`를 누른 뒤 저장합니다. 콘티의 키 변경은 원본 코드를 덮어쓰지 않습니다.
+
+## 데이터
+
+```text
+브라우저
+  편집 화면 ── server action ──▶ data/paya.db
+  악보 업로드 ─────────────────▶ data/sheets
+  리허설 화면 ◀── 코드 원문 + 연주 키 ── src/lib/transpose.ts
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- SQLite: `data/paya.db`
+- 악보 파일: `data/sheets`
+- 코드는 곡의 코드 기준 키 그대로 저장합니다. 화면에서 다른 키로 보여줄 때만 전조합니다.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 실행
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm test
+npm run dev
+```
 
-## Learn More
+브라우저에서 http://localhost:3000 을 엽니다.
 
-To learn more about Next.js, take a look at the following resources:
+처음 실행하면 흐름을 볼 수 있도록 샘플 곡 두 곡과 이번 주일 콘티가 들어 있습니다. 샘플은 지워도 다시 생기지 않습니다.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 코드 지도
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| 파일 | 역할 |
+| --- | --- |
+| `src/lib/db.ts` | 테이블 생성과 저장 |
+| `src/lib/queries.ts` | 화면이 읽는 데이터 |
+| `src/actions` | 곡, 콘티, 악보 저장 |
+| `src/lib/transpose.ts` | 키 변경 |
+| `src/lib/sections.ts` | 섹션 종류, 예배 이름 목록 |
+| `src/app/(desk)` | 편집 화면 |
+| `src/app/(stage)` | 리허설 화면 |
 
-## Deploy on Vercel
+## 아직 없는 것
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+팀이 다음에 정하면 되는 부분입니다.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- 로그인과 권한. 이 앱을 팀 밖으로 열기 전에 필요합니다.
+- 여러 사람이 동시에 같은 곡을 수정하는 것. 지금은 나중에 저장한 내용이 남습니다.
+- 캡오, 메트로놈, 송출 화면, 인도자별 계정.
+- C장조에서 Bb처럼 조표 밖의 임시표를 더 음악적으로 적는 규칙. 지금은 조표에 맞춰 # 또는 b로 통일합니다.
