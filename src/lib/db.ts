@@ -99,6 +99,7 @@ export function getDb() {
     globalForDb.payaSeeded = true;
   }
   const revision = sheetCatalogRevision();
+  // Re-read the catalog when a score file or song.json changes.
   if (globalForDb.payaSheetCatalogRevision !== revision) {
     syncSheetCatalog(globalForDb.payaDb);
     globalForDb.payaSheetCatalogRevision = revision;

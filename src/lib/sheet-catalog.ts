@@ -508,6 +508,8 @@ function readScore(root: string, slug: string, value: unknown) {
 }
 
 function readSheetMap(root: string, slug: string, value: unknown) {
+  // A song can have only a MusicXML score, with no key-folder images.
+  if (value == null) return { sheets: [] as CatalogSheet[], issues: [] as string[] };
   if (Array.isArray(value)) {
     if (value.length === 0) return { sheets: [] as CatalogSheet[], issues: [] as string[] };
     return { sheets: [] as CatalogSheet[], issues: ["악보는 키마다 파일 이름을 적어 주세요."] };

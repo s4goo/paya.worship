@@ -167,15 +167,22 @@ describe("loadCatalog", () => {
     assert.equal(stored.scoreFile, "score.musicxml");
     db.close();
 
+    const scoreOnly = { ...baseSong({ id: OTHER_ID, title: "악보만", score: "score.musicxml" }) };
+    delete scoreOnly.sheets;
+    writeSong(root, "score-only", scoreOnly, { "score.musicxml": xml });
+    const withoutImages = loadCatalog(root);
+    assert.equal(withoutImages.issues.length, 0);
+    assert.equal(withoutImages.songs.find((song) => song.slug === "score-only")?.score, "score.musicxml");
+
     writeSong(root, "morning", baseSong({ score: "missing.musicxml" }));
     const missing = loadCatalog(root);
-    assert.equal(missing.songs.length, 0);
+    assert.equal(missing.songs.some((song) => song.slug === "morning"), false);
     assert.match(missing.issues[0]?.message ?? "", /MusicXML 파일이 없습니다/);
 
     writeSong(root, "morning", baseSong({ score: "score.txt" }), { "score.txt": xml });
     const wrong = loadCatalog(root);
-    assert.equal(wrong.songs.length, 0);
-    assert.match(wrong.issues[0]?.message ?? "", /MusicXML 파일 이름/);
+    assert.equal(wrong.songs.some((song) => song.slug === "morning"), false);
+    assert.match(wrong.issues.find((issue) => issue.slug === "morning")?.message ?? "", /MusicXML 파일 이름/);
   });
 
   it("rejects a key that is not written the way the app spells it", () => {
