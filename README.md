@@ -39,6 +39,12 @@ sheets/아침을-열며/Ab/1.png
 
 키 이름은 앱과 같이 적습니다. 예: `G`, `Ab`, `F#`, `Am`.
 
+키를 바꾸면 음표와 코드가 같이 바뀌는 악보는 MusicXML 하나로 둡니다. MuseScore에서 원곡 키로 내보낸 파일을 `sheets/곡-이름/score.musicxml`에 넣고 `song.json`에 적습니다. 그 다음 키 변경은 앱이 합니다. MusicXML이 없는 곡은 키 폴더의 이미지를 보여 줍니다. 악보를 그리는 OpenSheetMusicDisplay는 BSD-3-Clause이며 © PhonicScore입니다.
+
+```json
+"score": "score.musicxml"
+```
+
 ```bash
 npm run sheets:new -- "아침을 열며"
 npm run sheets:check

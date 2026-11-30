@@ -35,6 +35,7 @@ function withLatestSongs(current: SetlistItem[], incoming: SetlistItem[]) {
       fresh.songTitle === item.songTitle &&
       fresh.artist === item.artist &&
       fresh.originalKey === item.originalKey &&
+      fresh.hasScore === item.hasScore &&
       JSON.stringify(fresh.songFlow) === JSON.stringify(item.songFlow) &&
       JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets);
     if (sameSong) return item;
@@ -45,6 +46,7 @@ function withLatestSongs(current: SetlistItem[], incoming: SetlistItem[]) {
       songTitle: fresh.songTitle,
       artist: fresh.artist,
       originalKey: fresh.originalKey,
+      hasScore: fresh.hasScore,
       songFlow: fresh.songFlow,
       sheets: fresh.sheets,
     };

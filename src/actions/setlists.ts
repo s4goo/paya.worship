@@ -112,6 +112,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     originalKey: song.originalKey,
     youtubeUrl: song.youtubeUrl,
     songFlow: song.flow,
+    hasScore: song.hasScore,
     sheets: song.sheets,
   };
   return { ok: true, data: item };

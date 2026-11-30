@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
+import { ScoreView } from "@/components/score-view";
 import { SheetKeyBar } from "@/components/sheet-key-bar";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
@@ -107,9 +108,23 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
       const next = current.map((item) => {
         const fresh = byId.get(item.id);
         if (!fresh) return item;
-        if (fresh.youtubeUrl === item.youtubeUrl && JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets)) return item;
+        if (
+          fresh.youtubeUrl === item.youtubeUrl &&
+          fresh.originalKey === item.originalKey &&
+          fresh.hasScore === item.hasScore &&
+          JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets)
+        ) {
+          return item;
+        }
         changed = true;
-        return { ...item, youtubeUrl: fresh.youtubeUrl, sheets: fresh.sheets, songTitle: fresh.songTitle, originalKey: fresh.originalKey };
+        return {
+          ...item,
+          youtubeUrl: fresh.youtubeUrl,
+          sheets: fresh.sheets,
+          songTitle: fresh.songTitle,
+          originalKey: fresh.originalKey,
+          hasScore: fresh.hasScore,
+        };
       });
       if (!changed) return current;
       itemsRef.current = next;
@@ -217,12 +232,16 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 onChange={(key) => changeKey(current.item.id, key)}
               />
             </div>
-            <SheetStage
-              key={current.item.id}
-              sheets={current.item.sheets}
-              preferredKey={current.item.performanceKey}
-              fallbackKey={current.item.originalKey}
-            />
+            {current.item.hasScore ? (
+              <ScoreView songId={current.item.songId} fromKey={current.item.originalKey} toKey={current.item.performanceKey} />
+            ) : (
+              <SheetStage
+                key={current.item.id}
+                sheets={current.item.sheets}
+                preferredKey={current.item.performanceKey}
+                fallbackKey={current.item.originalKey}
+              />
+            )}
             {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">

@@ -161,7 +161,8 @@ export async function getSong(id: string): Promise<SongDetail | null> {
         created_at AS createdAt,
         updated_at AS updatedAt,
         catalog_slug AS catalogSlug,
-        categories
+        categories,
+        score_file AS scoreFile
       FROM songs
       WHERE id = ?
     `,
@@ -186,6 +187,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     updatedAt: integer(row.updatedAt),
     fixed: text(row.catalogSlug).length > 0,
     categories: categoriesOf(row.categories),
+    hasScore: text(row.scoreFile).length > 0,
     sheets: sheets.map(mapSheet),
   };
 }
@@ -308,7 +310,8 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
         songs.artist AS artist,
         songs.original_key AS originalKey,
         songs.youtube_url AS youtubeUrl,
-        songs.flow AS songFlow
+        songs.flow AS songFlow,
+        songs.score_file AS scoreFile
       FROM setlist_items
       JOIN songs ON songs.id = setlist_items.song_id
       WHERE setlist_items.setlist_id = ?
@@ -357,6 +360,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
       originalKey: text(item.originalKey),
       youtubeUrl: text(item.youtubeUrl),
       songFlow,
+      hasScore: text(item.scoreFile).length > 0,
       sheets: sheetsBySong.get(text(item.songId)) ?? [],
     };
   });
@@ -371,6 +375,24 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     updatedAt: integer(row.updatedAt),
     items,
   };
+}
+
+export async function getScoreFile(id: string) {
+  await io();
+  const row = getDb()
+    .prepare(
+      `
+      SELECT catalog_slug AS catalogSlug, score_file AS scoreFile
+      FROM songs
+      WHERE id = ?
+    `,
+    )
+    .get(id) as Row | undefined;
+  if (!row) return null;
+  const catalogSlug = text(row.catalogSlug);
+  const scoreFile = text(row.scoreFile);
+  if (!catalogSlug || !scoreFile) return null;
+  return { catalogSlug, scoreFile };
 }
 
 export async function getSheetFile(id: string) {

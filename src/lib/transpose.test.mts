@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseChart } from "./chart.ts";
-import { canonicalKey, compareKeys, formatKeyShift, stepKey, transposeChart } from "./transpose.ts";
+import { canonicalKey, compareKeys, formatKeyShift, signedSemitoneDelta, stepKey, transposeChart } from "./transpose.ts";
 
 describe("canonicalKey", () => {
   it("spells a key the way sheet folders are named", () => {
@@ -14,6 +14,14 @@ describe("canonicalKey", () => {
 describe("compareKeys", () => {
   it("orders original keys by pitch, with major before minor", () => {
     assert.deepEqual(["Bb", "C", "Am", "G", "Cm"].sort(compareKeys), ["C", "Cm", "G", "Am", "Bb"]);
+  });
+});
+
+describe("signedSemitoneDelta", () => {
+  it("uses the short distance from the original key", () => {
+    assert.equal(signedSemitoneDelta("Ab", "G"), -1);
+    assert.equal(signedSemitoneDelta("Ab", "Ab"), 0);
+    assert.equal(signedSemitoneDelta("C", "F#"), 6);
   });
 });
 

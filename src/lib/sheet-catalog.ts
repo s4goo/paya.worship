@@ -7,6 +7,8 @@ import { emptyCategories, normalizeCategories, serializeCategories } from "./son
 import { canonicalKey, compareKeys, parseKey } from "./transpose.ts";
 import { youtubeHref } from "./youtube.ts";
 
+const MAX_SCORE_BYTES = 2 * 1024 * 1024;
+
 export const FIXED_SONG_MESSAGE = "고정 곡은 sheets 폴더에서만 수정할 수 있습니다.";
 export const DUPLICATE_TITLE_MESSAGE = "같은 제목의 곡이 이미 있습니다.";
 
@@ -27,6 +29,7 @@ export type CatalogSong = {
   memo: string;
   categories: Record<string, string>;
   sheets: CatalogSheet[];
+  score: string;
 };
 
 export type CatalogIssue = {
@@ -49,6 +52,7 @@ type SongRow = {
   memo: string;
   categories: string;
   catalogSlug: string | null;
+  scoreFile: string;
 };
 
 type SheetRow = {
@@ -90,6 +94,19 @@ export function catalogSheetAbsolutePath(root: string, slug: string, file: strin
   }
   const songDir = path.resolve(root, slug);
   const full = path.resolve(songDir, key, name);
+  if (!full.startsWith(songDir + path.sep)) throw new Error("잘못된 악보 경로입니다.");
+  return full;
+}
+
+export function catalogScoreAbsolutePath(root: string, slug: string, file: string) {
+  if (!slug || slug !== path.basename(slug) || slug === "." || slug === "..") {
+    throw new Error("잘못된 악보 경로입니다.");
+  }
+  if (!file || file !== path.basename(file) || file === "." || file === "..") {
+    throw new Error("잘못된 악보 경로입니다.");
+  }
+  const songDir = path.resolve(root, slug);
+  const full = path.resolve(songDir, file);
   if (!full.startsWith(songDir + path.sep)) throw new Error("잘못된 악보 경로입니다.");
   return full;
 }
@@ -287,7 +304,8 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
         youtube_url AS youtubeUrl,
         memo,
         categories,
-        catalog_slug AS catalogSlug
+        catalog_slug AS catalogSlug,
+        score_file AS scoreFile
       FROM songs
       WHERE id = ?
     `,
@@ -298,8 +316,8 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
     db.prepare(
       `
       INSERT INTO songs (
-        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, categories, flow, created_at, updated_at, catalog_slug
-      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', ?, ?, ?, '[]', ?, ?, ?)
+        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, categories, flow, created_at, updated_at, catalog_slug, score_file
+      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', ?, ?, ?, '[]', ?, ?, ?, ?)
     `,
     ).run(
       song.id,
@@ -313,6 +331,7 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
       now,
       now,
       song.slug,
+      song.score,
     );
   } else if (
     current.title !== song.title ||
@@ -321,12 +340,13 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
     current.youtubeUrl !== song.youtubeUrl ||
     current.memo !== song.memo ||
     current.categories !== serializeCategories(song.categories) ||
-    current.catalogSlug !== song.slug
+    current.catalogSlug !== song.slug ||
+    current.scoreFile !== song.score
   ) {
     db.prepare(
       `
       UPDATE songs
-      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, categories = ?, catalog_slug = ?, updated_at = ?
+      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, categories = ?, catalog_slug = ?, score_file = ?, updated_at = ?
       WHERE id = ?
     `,
     ).run(
@@ -338,6 +358,7 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
       song.memo,
       serializeCategories(song.categories),
       song.slug,
+      song.score,
       now,
       song.id,
     );
@@ -446,6 +467,8 @@ function readSongFolder(root: string, slug: string) {
 
   const parsedSheets = readSheetMap(root, slug, record.sheets);
   issues.push(...parsedSheets.issues.map((message) => ({ slug, message })));
+  const parsedScore = readScore(root, slug, record.score);
+  if (parsedScore.issue) issues.push({ slug, message: parsedScore.issue });
 
   if (issues.length > 0) return { song: null, issues };
   return {
@@ -459,9 +482,29 @@ function readSongFolder(root: string, slug: string) {
       memo,
       categories,
       sheets: parsedSheets.sheets,
+      score: parsedScore.score,
     },
     issues,
   };
+}
+
+function readScore(root: string, slug: string, value: unknown) {
+  if (value == null || value === "") return { score: "", issue: null };
+  if (typeof value !== "string") return { score: "", issue: "MusicXML 파일 이름을 적어 주세요." };
+  const file = value.trim();
+  const extension = path.extname(file).toLowerCase();
+  if (!file || file !== path.basename(file) || (extension !== ".musicxml" && extension !== ".xml")) {
+    return { score: "", issue: "MusicXML 파일 이름을 적어 주세요." };
+  }
+  let full: string;
+  try {
+    full = catalogScoreAbsolutePath(root, slug, file);
+  } catch {
+    return { score: "", issue: "MusicXML 파일 이름을 적어 주세요." };
+  }
+  if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return { score: "", issue: "MusicXML 파일이 없습니다." };
+  if (fs.statSync(full).size > MAX_SCORE_BYTES) return { score: "", issue: "MusicXML은 2MB 이하만 둘 수 있습니다." };
+  return { score: file, issue: null };
 }
 
 function readSheetMap(root: string, slug: string, value: unknown) {

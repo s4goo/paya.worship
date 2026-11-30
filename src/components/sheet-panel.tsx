@@ -2,6 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { deleteSheet, updateSheetMeta, uploadSheet } from "@/actions/sheets";
+import { KeyStepper } from "@/components/key-stepper";
+import { ScoreView } from "@/components/score-view";
 import { SheetKeyBar } from "@/components/sheet-key-bar";
 import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
 import { MAJOR_KEYS, MINOR_KEYS } from "@/lib/transpose";
@@ -12,14 +14,17 @@ export function SheetPanel({
   songId,
   sheets,
   originalKey,
+  hasScore = false,
   fixed = false,
 }: {
   songId: string;
   sheets: Sheet[];
   originalKey: string;
+  hasScore?: boolean;
   fixed?: boolean;
 }) {
   const [items, setItems] = useState(sheets);
+  const [previewKey, setPreviewKey] = useState(originalKey);
   const [pickedKey, setPickedKey] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -83,12 +88,20 @@ export function SheetPanel({
       </form>
       )}
       {message ? <p className="mt-3 text-sm text-danger">{message}</p> : null}
+      {hasScore ? (
+        <div className="mt-4 space-y-3">
+          <KeyStepper value={previewKey} referenceKey={originalKey} onChange={setPreviewKey} />
+          <p className="text-sm text-muted">MusicXML 악보입니다. 키를 바꾸면 음표와 코드가 같이 바뀝니다. 이 미리보기는 저장되지 않습니다.</p>
+          <ScoreView songId={songId} fromKey={originalKey} toKey={previewKey} />
+        </div>
+      ) : null}
       <div className="mt-4">
         <SheetKeyBar keys={keys} selected={activeKey} onSelect={setPickedKey} />
       </div>
 
       <ul className="mt-5 space-y-3">
-        {items.length === 0 ? <li className="text-sm text-muted">아직 올린 악보가 없습니다.</li> : null}
+        {items.length === 0 && !hasScore ? <li className="text-sm text-muted">아직 올린 악보가 없습니다.</li> : null}
+        {hasScore && items.length > 0 ? <li className="text-sm text-muted">키별 이미지</li> : null}
         {items.length > 0 && visible.length === 0 ? <li className="text-sm text-muted">이 키의 악보는 아직 없습니다.</li> : null}
         {visible.map((sheet) => {
           const open = openId === sheet.id;

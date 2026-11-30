@@ -26,6 +26,7 @@ export type SongDetail = {
   updatedAt: number;
   fixed: boolean;
   categories: Record<string, string>;
+  hasScore: boolean;
   sheets: Sheet[];
 };
 
@@ -70,6 +71,7 @@ export type SetlistItem = {
   originalKey: string;
   youtubeUrl: string;
   songFlow: Part[];
+  hasScore: boolean;
   sheets: Sheet[];
 };
 

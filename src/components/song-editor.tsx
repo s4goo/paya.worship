@@ -135,7 +135,7 @@ export function SongEditor({ song }: { song: SongDetail }) {
         </label>
       </section>
 
-      <SheetPanel songId={song.id} sheets={song.sheets} originalKey={song.originalKey} fixed={fixed} />
+      <SheetPanel songId={song.id} sheets={song.sheets} originalKey={song.originalKey} hasScore={song.hasScore} fixed={fixed} />
 
       <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:-mx-8 wide:flex-row wide:items-center wide:justify-between wide:px-8">
         <p className={`text-sm ${message ? "text-danger" : "text-muted"}`}>

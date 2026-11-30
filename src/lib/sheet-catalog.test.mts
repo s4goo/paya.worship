@@ -74,7 +74,8 @@ function openDb() {
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
       catalog_slug TEXT,
-      categories TEXT NOT NULL DEFAULT '{}'
+      categories TEXT NOT NULL DEFAULT '{}',
+      score_file TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE sheets (
       id TEXT PRIMARY KEY,
@@ -151,6 +152,30 @@ describe("loadCatalog", () => {
         ["Ab", "Ab/2.png", "2"],
       ],
     );
+  });
+
+  it("keeps a MusicXML file and rejects a missing or wrong one", () => {
+    const root = tempRoot();
+    const xml = Buffer.from("<score-partwise />");
+    writeSong(root, "morning", baseSong({ score: "score.musicxml" }), { "G/lead.png": PNG, "score.musicxml": xml });
+    const loaded = loadCatalog(root);
+    assert.equal(loaded.issues.length, 0);
+    assert.equal(loaded.songs[0]?.score, "score.musicxml");
+    const db = openDb();
+    syncSheetCatalog(db, root, () => {});
+    const stored = db.prepare("SELECT score_file AS scoreFile FROM songs").get() as { scoreFile: string };
+    assert.equal(stored.scoreFile, "score.musicxml");
+    db.close();
+
+    writeSong(root, "morning", baseSong({ score: "missing.musicxml" }));
+    const missing = loadCatalog(root);
+    assert.equal(missing.songs.length, 0);
+    assert.match(missing.issues[0]?.message ?? "", /MusicXML 파일이 없습니다/);
+
+    writeSong(root, "morning", baseSong({ score: "score.txt" }), { "score.txt": xml });
+    const wrong = loadCatalog(root);
+    assert.equal(wrong.songs.length, 0);
+    assert.match(wrong.issues[0]?.message ?? "", /MusicXML 파일 이름/);
   });
 
   it("rejects a key that is not written the way the app spells it", () => {
@@ -234,6 +259,8 @@ describe("syncSheetCatalog", () => {
     assert.equal(firstSheets[0]?.sheetKey, "G");
     assert.equal(firstSheets[0]?.label, "lead");
     assert.equal(fixedSongMessage(db, SONG_ID), FIXED_SONG_MESSAGE);
+    const storedScore = db.prepare("SELECT score_file AS scoreFile FROM songs WHERE id = ?").get(SONG_ID) as { scoreFile: string };
+    assert.equal(storedScore.scoreFile, "");
 
     writeSong(
       root,
