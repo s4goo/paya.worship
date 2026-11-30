@@ -40,11 +40,12 @@
 }
 
 html {
+  background: var(--stage);
   -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--table);
+  background: var(--stage);
   color: var(--ink);
   font-family: var(--font-sans);
   overflow-wrap: break-word;

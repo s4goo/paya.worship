@@ -3,7 +3,7 @@ import { AppHeader } from "@/components/app-header";
 
 export default function DeskLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-full w-full max-w-[720px] tablet:max-w-[960px] desktop:grid desktop:max-w-[1280px] desktop:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="flex min-h-screen w-full flex-col bg-sheet desktop:grid desktop:grid-cols-[13rem_minmax(0,1fr)]">
       <Suspense
         fallback={
           <div className="h-14 border-b border-line bg-sheet tablet:h-28 desktop:h-screen desktop:border-r desktop:border-b-0 desktop:bg-menu" />
