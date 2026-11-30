@@ -42,7 +42,7 @@ export function SongList({ songs }: { songs: SongSummary[] }) {
             onSelect={(value) => setCategoryFilters({ ...categoryFilters, [category.id]: value })}
           />
         ))}
-        <FilterBadges label="키" options={keys} selected={keyFilter} onSelect={setKeyFilter} />
+        <FilterBadges label="원키" options={keys} selected={keyFilter} onSelect={setKeyFilter} />
       </div>
       {songs.length === 0 ? (
         <p className="mt-4 text-sm text-muted">아직 곡이 없습니다. 첫 곡을 추가하면 섹션과 악보를 붙일 수 있습니다.</p>
