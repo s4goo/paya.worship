@@ -61,26 +61,40 @@ export function OrderEditor({ flow, onChange }: { flow: Part[]; onChange: (flow:
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap gap-2">
-        <select className={box + " appearance-none px-3"} aria-label="절 번호" value={verse} onChange={(event) => setVerse(Number(event.target.value))}>
-          {[1, 2, 3, 4].map((number) => (
-            <option key={number} value={number}>
-              {number}절
-            </option>
-          ))}
-        </select>
-        <button type="button" className={box + " px-3"} onClick={() => add("verse", verse)}>
-          절 넣기
-        </button>
-        <select className={box + " appearance-none px-3"} aria-label="코러스 번호" value={chorus} onChange={(event) => setChorus(Number(event.target.value))}>
-          {[1, 2, 3, 4].map((number) => (
-            <option key={number} value={number}>
-              코러스 {number}
-            </option>
-          ))}
-        </select>
-        <button type="button" className={box + " px-3"} onClick={() => add("chorus", chorus)}>
-          코러스 넣기
-        </button>
+        <div className="inline-flex min-h-11 items-stretch border border-line bg-sheet text-sm">
+          <select
+            className="appearance-none bg-sheet px-3"
+            aria-label="절 번호"
+            value={verse}
+            onChange={(event) => setVerse(Number(event.target.value))}
+          >
+            {[1, 2, 3, 4].map((number) => (
+              <option key={number} value={number}>
+                {number}절
+              </option>
+            ))}
+          </select>
+          <button type="button" className="border-l border-line px-3 hover:bg-wash" onClick={() => add("verse", verse)}>
+            넣기
+          </button>
+        </div>
+        <div className="inline-flex min-h-11 items-stretch border border-line bg-sheet text-sm">
+          <select
+            className="appearance-none bg-sheet px-3"
+            aria-label="코러스 번호"
+            value={chorus}
+            onChange={(event) => setChorus(Number(event.target.value))}
+          >
+            {[1, 2, 3, 4].map((number) => (
+              <option key={number} value={number}>
+                코러스 {number}
+              </option>
+            ))}
+          </select>
+          <button type="button" className="border-l border-line px-3 hover:bg-wash" onClick={() => add("chorus", chorus)}>
+            넣기
+          </button>
+        </div>
         {QUICK_TYPES.map((section) => (
           <button key={section.id} type="button" onClick={() => add(section.id)} className={box + " px-3"}>
             {section.ko}
