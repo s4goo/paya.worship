@@ -22,7 +22,7 @@ async function SongsContent() {
       <PageHeader
         eyebrow="라이브러리"
         title="곡"
-        description="곡에는 악보 파일만 올립니다. 절과 코러스는 순서를 정할 때 쓰고, 예배 키는 콘티에서 바꿉니다."
+        description="곡에는 악보와 유튜브 링크를 올려 둡니다. 절과 코러스 순서는 콘티에서 정합니다."
         actions={<ButtonLink href="/songs/new">새 곡</ButtonLink>}
       />
       <SongList songs={songs} />

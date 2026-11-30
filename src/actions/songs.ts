@@ -5,7 +5,6 @@ import { getDb, withTransaction } from "@/lib/db";
 import { removeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
-import { invalidPartMessage } from "@/lib/parts";
 import { parseKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";
 import type { ActionResult, SongDraft } from "@/lib/types";
@@ -23,7 +22,7 @@ function validateDraft(draft: SongDraft) {
   if (!parseKey(draft.originalKey)) return "원곡 키를 확인해 주세요.";
   if (draft.youtubeUrl.trim() && !youtubeHref(draft.youtubeUrl)) return "유튜브 주소를 확인해 주세요.";
   if (draft.memo.length > 2000) return "메모는 2000자 이하로 적어 주세요.";
-  return invalidPartMessage(draft.flow);
+  return null;
 }
 
 export async function createSong(formData: FormData) {
@@ -61,7 +60,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
     db.prepare(
       `
       UPDATE songs
-      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, flow = ?, updated_at = ?
+      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, updated_at = ?
       WHERE id = ?
     `,
     ).run(
@@ -71,11 +70,9 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
       draft.originalKey,
       youtubeHref(draft.youtubeUrl) ?? "",
       draft.memo.trim(),
-      JSON.stringify(draft.flow),
       Date.now(),
       draft.id,
     );
-    db.prepare("DELETE FROM sections WHERE song_id = ?").run(draft.id);
     return true;
   });
 

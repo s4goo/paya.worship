@@ -93,7 +93,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
       INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, flow, notes)
       VALUES (?, ?, ?, ?, ?, ?, '')
     `,
-    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, JSON.stringify(song.flow));
+    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, "[]");
     touch(db, setlistId);
     return true;
   });
@@ -105,7 +105,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     songId: song.id,
     sortOrder: 0,
     performanceKey: song.originalKey,
-    flow: song.flow,
+    flow: [],
     notes: "",
     songTitle: song.title,
     artist: song.artist,

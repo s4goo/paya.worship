@@ -34,7 +34,6 @@ export type SongDraft = {
   originalKey: string;
   youtubeUrl: string;
   memo: string;
-  flow: Part[];
 };
 
 export type SongSummary = {

@@ -19,7 +19,6 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
-import { samePartOrder } from "@/lib/parts";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
@@ -277,8 +276,9 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               />
             </div>
             <div className="mt-4">
-              <h3 className="text-sm font-semibold text-muted">이 예배 순서</h3>
-              <div className="mt-2">
+              <h3 className="text-sm font-semibold">순서</h3>
+              <p className="mt-1 text-sm text-muted">절과 코러스를 고른 뒤 넣고, 손잡이를 끌어 이 예배의 순서를 바꿉니다.</p>
+              <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}
                   onChange={(flow) => {
@@ -287,18 +287,6 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   }}
                 />
               </div>
-              {!samePartOrder(item.flow, item.songFlow) ? (
-                <button
-                  type="button"
-                  className="mt-2 text-sm font-semibold underline"
-                  onClick={() => {
-                    commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, flow: item.songFlow } : entry)));
-                    enqueue(() => setItemFlow(item.id, item.songFlow));
-                  }}
-                >
-                  곡 기본 순서로
-                </button>
-              ) : null}
             </div>
             <label className="mt-4 block">
               <span className="mb-1 block text-sm text-muted">이 곡 메모</span>
