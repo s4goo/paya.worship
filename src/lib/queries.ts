@@ -3,10 +3,9 @@ import { io } from "next/cache";
 import type { SQLOutputValue } from "node:sqlite";
 import { getDb } from "@/lib/db";
 import { formatISODate } from "@/lib/format";
-import { isSectionType } from "@/lib/sections";
+import { readParts, type LegacySection } from "@/lib/parts";
 import type {
   HomeBoard,
-  Section,
   SetlistDetail,
   SetlistItem,
   SetlistSummary,
@@ -34,27 +33,17 @@ function integerOrNull(value: SQLOutputValue | undefined) {
   return null;
 }
 
-function parseFlow(value: SQLOutputValue | undefined) {
+function jsonValue(value: SQLOutputValue | undefined) {
   if (typeof value !== "string" || value.length === 0) return [];
   try {
-    const parsed = JSON.parse(value) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter((item): item is string => typeof item === "string");
+    return JSON.parse(value) as unknown;
   } catch {
     return [];
   }
 }
 
-function mapSection(row: Row): Section {
-  const type = text(row.type);
-  return {
-    id: text(row.id),
-    songId: text(row.songId),
-    type: isSectionType(type) ? type : "custom",
-    label: text(row.label),
-    body: text(row.body),
-    sortOrder: integer(row.sortOrder),
-  };
+function mapLegacy(row: Row): LegacySection {
+  return { id: text(row.id), type: text(row.type), label: text(row.label) };
 }
 
 function mapSheet(row: Row): Sheet {
@@ -107,9 +96,8 @@ export async function listSongs(): Promise<SongSummary[]> {
         title,
         artist,
         original_key AS originalKey,
-        chart_key AS chartKey,
+        flow,
         updated_at AS updatedAt,
-        (SELECT COUNT(*) FROM sections WHERE song_id = songs.id) AS sectionCount,
         (SELECT COUNT(*) FROM sheets WHERE song_id = songs.id) AS sheetCount
       FROM songs
       ORDER BY title COLLATE NOCASE, title
@@ -122,8 +110,7 @@ export async function listSongs(): Promise<SongSummary[]> {
     title: text(row.title),
     artist: text(row.artist),
     originalKey: text(row.originalKey),
-    chartKey: text(row.chartKey),
-    sectionCount: integer(row.sectionCount),
+    partCount: readParts(jsonValue(row.flow)).length,
     sheetCount: integer(row.sheetCount),
     updatedAt: integer(row.updatedAt),
   }));
@@ -134,7 +121,7 @@ export async function listSongOptions(): Promise<SongOption[]> {
   const rows = getDb()
     .prepare(
       `
-      SELECT id, title, artist, original_key AS originalKey, chart_key AS chartKey
+      SELECT id, title, artist, original_key AS originalKey
       FROM songs
       ORDER BY title COLLATE NOCASE, title
     `,
@@ -146,7 +133,6 @@ export async function listSongOptions(): Promise<SongOption[]> {
     title: text(row.title),
     artist: text(row.artist),
     originalKey: text(row.originalKey),
-    chartKey: text(row.chartKey),
   }));
 }
 
@@ -161,7 +147,6 @@ export async function getSong(id: string): Promise<SongDetail | null> {
         title,
         artist,
         original_key AS originalKey,
-        chart_key AS chartKey,
         tempo,
         time_signature AS timeSignature,
         memo,
@@ -185,14 +170,12 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     title: text(row.title),
     artist: text(row.artist),
     originalKey: text(row.originalKey),
-    chartKey: text(row.chartKey),
     tempo: integerOrNull(row.tempo),
     timeSignature: text(row.timeSignature) || "4/4",
     memo: text(row.memo),
-    flow: parseFlow(row.flow),
+    flow: readParts(jsonValue(row.flow), sections.map(mapLegacy)),
     createdAt: integer(row.createdAt),
     updatedAt: integer(row.updatedAt),
-    sections: sections.map(mapSection),
     sheets: sheets.map(mapSheet),
   };
 }
@@ -314,7 +297,6 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
         songs.title AS songTitle,
         songs.artist AS artist,
         songs.original_key AS originalKey,
-        songs.chart_key AS chartKey,
         songs.flow AS songFlow
       FROM setlist_items
       JOIN songs ON songs.id = setlist_items.song_id
@@ -325,7 +307,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     .all(id) as Row[];
 
   const songIds = [...new Set(itemRows.map((item) => text(item.songId)))];
-  const sectionsBySong = new Map<string, Section[]>();
+  const legacyBySong = new Map<string, LegacySection[]>();
   const sheetsBySong = new Map<string, Sheet[]>();
   if (songIds.length > 0) {
     const marks = songIds.map(() => "?").join(", ");
@@ -335,10 +317,12 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     const sheets = db
       .prepare(`${sheetSql} WHERE song_id IN (${marks}) ORDER BY created_at, rowid`)
       .all(...songIds) as Row[];
-    for (const section of sections.map(mapSection)) {
-      const list = sectionsBySong.get(section.songId) ?? [];
-      list.push(section);
-      sectionsBySong.set(section.songId, list);
+    for (const section of sections) {
+      const legacy = mapLegacy(section);
+      const songId = text(section.songId);
+      const list = legacyBySong.get(songId) ?? [];
+      list.push(legacy);
+      legacyBySong.set(songId, list);
     }
     for (const sheet of sheets.map(mapSheet)) {
       const list = sheetsBySong.get(sheet.songId) ?? [];
@@ -348,20 +332,19 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
   }
 
   const items: SetlistItem[] = itemRows.map((item) => {
-    const songFlow = parseFlow(item.songFlow);
+    const legacy = legacyBySong.get(text(item.songId)) ?? [];
+    const songFlow = readParts(jsonValue(item.songFlow), legacy);
     return {
       id: text(item.id),
       songId: text(item.songId),
       sortOrder: integer(item.sortOrder),
       performanceKey: text(item.performanceKey),
-      flow: item.itemFlow == null ? songFlow : parseFlow(item.itemFlow),
+      flow: item.itemFlow == null ? songFlow : readParts(jsonValue(item.itemFlow), legacy),
       notes: text(item.notes),
       songTitle: text(item.songTitle),
       artist: text(item.artist),
       originalKey: text(item.originalKey),
-      chartKey: text(item.chartKey),
       songFlow,
-      sections: sectionsBySong.get(text(item.songId)) ?? [],
       sheets: sheetsBySong.get(text(item.songId)) ?? [],
     };
   });

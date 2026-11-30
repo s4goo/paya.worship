@@ -1,0 +1,114 @@
+"use client";
+
+import { useState } from "react";
+import { closestCenter, DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import { Button } from "@/components/button";
+import { createPart, partLabel, type Part } from "@/lib/parts";
+import { SECTION_TYPES, type SectionType } from "@/lib/sections";
+
+const QUICK_TYPES = SECTION_TYPES.filter((section) => section.id !== "verse" && section.id !== "chorus");
+
+function SortablePart({ part, onRemove }: { part: Part; onRemove: () => void }) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: part.id });
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`flex items-stretch border border-line bg-sheet ${isDragging ? "relative z-10 bg-wash" : ""}`}
+    >
+      <button
+        type="button"
+        className="min-h-12 min-w-12 cursor-grab touch-none text-lg text-muted active:cursor-grabbing"
+        aria-label={`${partLabel(part)} 순서 옮기기`}
+        {...attributes}
+        {...listeners}
+      >
+        ≡
+      </button>
+      <span className="flex min-w-0 flex-1 items-center border-x border-line px-3 font-semibold">{partLabel(part)}</span>
+      <button type="button" className="min-h-12 px-3 text-sm text-muted" onClick={onRemove} aria-label={`${partLabel(part)} 빼기`}>
+        빼기
+      </button>
+    </div>
+  );
+}
+
+export function OrderEditor({ flow, onChange }: { flow: Part[]; onChange: (flow: Part[]) => void }) {
+  const [verse, setVerse] = useState(1);
+  const [chorus, setChorus] = useState(1);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+  );
+
+  function add(type: SectionType, number: number | null = null) {
+    onChange([...flow, createPart(type, number)]);
+  }
+
+  function onDragEnd(event: DragEndEvent) {
+    const { active, over } = event;
+    if (!over || active.id === over.id) return;
+    const oldIndex = flow.findIndex((part) => part.id === active.id);
+    const newIndex = flow.findIndex((part) => part.id === over.id);
+    if (oldIndex < 0 || newIndex < 0) return;
+    onChange(arrayMove(flow, oldIndex, newIndex));
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+          <span className="text-sm font-semibold">절</span>
+          <select className="field" aria-label="절 번호" value={verse} onChange={(event) => setVerse(Number(event.target.value))}>
+            {[1, 2, 3, 4].map((number) => (
+              <option key={number} value={number}>
+                {number}절
+              </option>
+            ))}
+          </select>
+          <Button type="button" onClick={() => add("verse", verse)}>
+            넣기
+          </Button>
+        </div>
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+          <span className="text-sm font-semibold">코러스</span>
+          <select className="field" aria-label="코러스 번호" value={chorus} onChange={(event) => setChorus(Number(event.target.value))}>
+            {[1, 2, 3, 4].map((number) => (
+              <option key={number} value={number}>
+                코러스 {number}
+              </option>
+            ))}
+          </select>
+          <Button type="button" onClick={() => add("chorus", chorus)}>
+            넣기
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {QUICK_TYPES.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => add(section.id)}
+            className="min-h-11 border border-line bg-sheet px-3 text-sm hover:bg-wash"
+          >
+            {section.ko}
+          </button>
+        ))}
+      </div>
+      {flow.length === 0 ? <p className="text-sm text-muted">아직 순서가 없습니다. 절이나 코러스를 넣어 보세요.</p> : null}
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+        <SortableContext items={flow.map((part) => part.id)} strategy={verticalListSortingStrategy}>
+          <div className="space-y-2">
+            {flow.map((part) => (
+              <SortablePart key={part.id} part={part} onRemove={() => onChange(flow.filter((item) => item.id !== part.id))} />
+            ))}
+          </div>
+        </SortableContext>
+      </DndContext>
+    </div>
+  );
+}

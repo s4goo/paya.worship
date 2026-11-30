@@ -5,7 +5,7 @@ import { getDb, withTransaction } from "@/lib/db";
 import { removeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
-import { isSectionType } from "@/lib/sections";
+import { invalidPartMessage } from "@/lib/parts";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, SongDraft } from "@/lib/types";
 
@@ -22,25 +22,12 @@ function validateDraft(draft: SongDraft) {
   if (title.length > 120) return "곡 제목은 120자 이하로 적어 주세요.";
   if (draft.artist.trim().length > 120) return "아티스트 이름은 120자 이하로 적어 주세요.";
   if (!parseKey(draft.originalKey)) return "원곡 키를 확인해 주세요.";
-  if (!parseKey(draft.chartKey)) return "코드 기준 키를 확인해 주세요.";
   if (draft.tempo != null && (!Number.isInteger(draft.tempo) || draft.tempo < 1 || draft.tempo > 300)) {
     return "템포는 1부터 300 사이로 적어 주세요.";
   }
   if (!TIME_SIGNATURE.test(draft.timeSignature.trim())) return "박자는 4/4처럼 적어 주세요.";
   if (draft.memo.length > 2000) return "메모는 2000자 이하로 적어 주세요.";
-  if (draft.sections.length > 80) return "섹션은 80개까지 넣을 수 있습니다.";
-  if (draft.flow.length > 200) return "순서가 너무 깁니다.";
-
-  const ids = new Set<string>();
-  for (const section of draft.sections) {
-    if (!isId(section.id) || ids.has(section.id)) return "섹션 정보를 다시 저장해 주세요.";
-    ids.add(section.id);
-    if (!isSectionType(section.type)) return "섹션 종류를 확인해 주세요.";
-    if (section.label.trim().length > 80) return "섹션 이름은 80자 이하로 적어 주세요.";
-    if (section.body.length > 20000) return "섹션 가사가 너무 깁니다.";
-  }
-  if (draft.flow.some((step) => !ids.has(step))) return "순서에 없는 섹션이 들어 있습니다.";
-  return null;
+  return invalidPartMessage(draft.flow);
 }
 
 export async function createSong(formData: FormData) {
@@ -85,7 +72,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
       title,
       draft.artist.trim(),
       draft.originalKey,
-      draft.chartKey,
+      draft.originalKey,
       draft.tempo,
       draft.timeSignature.trim(),
       draft.memo.trim(),
@@ -94,12 +81,6 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
       draft.id,
     );
     db.prepare("DELETE FROM sections WHERE song_id = ?").run(draft.id);
-    const insert = db.prepare(
-      "INSERT INTO sections (id, song_id, type, label, body, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
-    );
-    draft.sections.forEach((section, index) => {
-      insert.run(section.id, draft.id, section.type, section.label.trim() || section.type, section.body, index);
-    });
     return true;
   });
 

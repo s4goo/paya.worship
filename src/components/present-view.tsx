@@ -3,35 +3,68 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
-import { ChordChart } from "@/components/chord-chart";
 import { KeyStepper } from "@/components/key-stepper";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { formatServiceDate } from "@/lib/format";
-import { stepKey, transposeChart } from "@/lib/transpose";
-import type { Section, SetlistDetail, SetlistItem } from "@/lib/types";
+import { partLabel, type Part } from "@/lib/parts";
+import { stepKey } from "@/lib/transpose";
+import type { SetlistDetail, SetlistItem, Sheet } from "@/lib/types";
 
 type Step = {
   item: SetlistItem;
-  section: Section | null;
+  part: Part | null;
   sectionNumber: number;
   sectionCount: number;
 };
 
 function buildSequence(items: SetlistItem[]): Step[] {
   return items.flatMap((item): Step[] => {
-    const sections = item.flow
-      .map((id) => item.sections.find((section) => section.id === id) ?? null)
-      .filter((section): section is Section => Boolean(section));
-    if (sections.length === 0) {
-      return [{ item, section: null, sectionNumber: 1, sectionCount: 1 }];
+    if (item.flow.length === 0) {
+      return [{ item, part: null, sectionNumber: 1, sectionCount: 1 }];
     }
-    return sections.map((section, index) => ({
+    return item.flow.map((part, index) => ({
       item,
-      section,
+      part,
       sectionNumber: index + 1,
-      sectionCount: sections.length,
+      sectionCount: item.flow.length,
     }));
   });
+}
+
+function SheetStage({ sheets }: { sheets: Sheet[] }) {
+  const [sheetId, setSheetId] = useState(sheets[0]?.id ?? "");
+  const sheet = sheets.find((item) => item.id === sheetId) ?? sheets[0];
+  if (!sheet) {
+    return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 PDF나 이미지를 올려 주세요.</p>;
+  }
+  const image = sheet.mime.startsWith("image/");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      {sheets.length > 1 ? (
+        <div className="flex gap-2 overflow-x-auto">
+          {sheets.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSheetId(item.id)}
+              className={`min-h-11 shrink-0 border px-3 text-sm font-semibold ${item.id === sheet.id ? "border-ink bg-wash" : "border-line"}`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <div className="min-h-[50vh] flex-1 overflow-hidden border border-line bg-sheet">
+        {image ? (
+          // Local sheet uploads have no fixed remote size.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`/api/sheets/${sheet.id}`} alt={sheet.label} className="max-h-[70vh] w-full object-contain" />
+        ) : (
+          <iframe title={sheet.label} src={`/api/sheets/${sheet.id}`} className="h-[70vh] w-full" />
+        )}
+      </div>
+    </div>
+  );
 }
 
 export function PresentView({ setlist }: { setlist: SetlistDetail }) {
@@ -71,11 +104,6 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [changeKey, current, sequence.length]);
-
-  const body =
-    current?.section == null
-      ? ""
-      : transposeChart(current.section.body, current.item.chartKey, current.item.performanceKey);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
@@ -128,31 +156,20 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
             <div className="mb-6 flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end md:justify-between">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">
-                  {current.section?.label ?? "순서 없음"} {safeCursor + 1}/{sequence.length}
+                  {current.part ? partLabel(current.part) : "순서 없음"} {safeCursor + 1}/{sequence.length}
                 </p>
                 <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">{current.item.songTitle}</h2>
                 {current.item.notes ? <p className="mt-1 text-sm text-muted">{current.item.notes}</p> : null}
               </div>
               <KeyStepper
                 value={current.item.performanceKey}
-                referenceKey={current.item.chartKey}
+                referenceKey={current.item.originalKey}
                 onChange={(key) => changeKey(current.item.id, key)}
               />
             </div>
-            <div className="flex-1">
-              <ChordChart body={body} size="lg" />
-            </div>
+            <SheetStage key={current.item.id} sheets={current.item.sheets} />
             {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              {current.item.sheets.length > 0 ? (
-                <div className="mb-2 flex flex-wrap gap-3 text-sm">
-                  {current.item.sheets.map((sheet) => (
-                    <a key={sheet.id} className="inline-flex min-h-11 items-center font-semibold text-chord" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
-                      {sheet.label}
-                    </a>
-                  ))}
-                </div>
-              ) : null}
               <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-between">
                 <button
                   type="button"

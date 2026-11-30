@@ -1,24 +1,8 @@
-import type { SectionType } from "@/lib/sections";
+import type { Part } from "@/lib/parts";
 
 export type ActionResult<T = null> =
   | { ok: true; data: T }
   | { ok: false; message: string };
-
-export type Section = {
-  id: string;
-  songId: string;
-  type: SectionType;
-  label: string;
-  body: string;
-  sortOrder: number;
-};
-
-export type SectionDraft = {
-  id: string;
-  type: SectionType;
-  label: string;
-  body: string;
-};
 
 export type Sheet = {
   id: string;
@@ -35,14 +19,12 @@ export type SongDetail = {
   title: string;
   artist: string;
   originalKey: string;
-  chartKey: string;
   tempo: number | null;
   timeSignature: string;
   memo: string;
-  flow: string[];
+  flow: Part[];
   createdAt: number;
   updatedAt: number;
-  sections: Section[];
   sheets: Sheet[];
 };
 
@@ -51,12 +33,10 @@ export type SongDraft = {
   title: string;
   artist: string;
   originalKey: string;
-  chartKey: string;
   tempo: number | null;
   timeSignature: string;
   memo: string;
-  sections: SectionDraft[];
-  flow: string[];
+  flow: Part[];
 };
 
 export type SongSummary = {
@@ -64,8 +44,7 @@ export type SongSummary = {
   title: string;
   artist: string;
   originalKey: string;
-  chartKey: string;
-  sectionCount: number;
+  partCount: number;
   sheetCount: number;
   updatedAt: number;
 };
@@ -75,7 +54,6 @@ export type SongOption = {
   title: string;
   artist: string;
   originalKey: string;
-  chartKey: string;
 };
 
 export type SetlistItem = {
@@ -83,14 +61,12 @@ export type SetlistItem = {
   songId: string;
   sortOrder: number;
   performanceKey: string;
-  flow: string[];
+  flow: Part[];
   notes: string;
   songTitle: string;
   artist: string;
   originalKey: string;
-  chartKey: string;
-  songFlow: string[];
-  sections: Section[];
+  songFlow: Part[];
   sheets: Sheet[];
 };
 

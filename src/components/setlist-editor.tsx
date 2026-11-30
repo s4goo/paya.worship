@@ -14,10 +14,11 @@ import {
   updateSetlistMeta,
 } from "@/actions/setlists";
 import { Button, ButtonLink } from "@/components/button";
-import { FlowEditor } from "@/components/flow-editor";
+import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
 import { useSaveQueue } from "@/components/use-save-queue";
+import { samePartOrder } from "@/lib/parts";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
 
@@ -197,7 +198,6 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                 <div>
                   <p className="text-sm text-muted">
                     {index + 1}. 원곡 {item.originalKey}
-                    {item.chartKey !== item.originalKey ? `, 코드 ${item.chartKey}` : ""}
                   </p>
                   <h2 className="text-xl font-semibold">
                     <Link href={`/songs/${item.songId}`} className="underline decoration-line underline-offset-2">
@@ -209,7 +209,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               </div>
               <KeyStepper
                 value={item.performanceKey}
-                referenceKey={item.chartKey}
+                referenceKey={item.originalKey}
                 onChange={(key) => {
                   commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, performanceKey: key } : entry)));
                   enqueue(() => setItemKey(item.id, key));
@@ -219,8 +219,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             <div className="mt-4">
               <h3 className="text-sm font-semibold text-muted">이 예배 순서</h3>
               <div className="mt-2">
-                <FlowEditor
-                  sections={item.sections}
+                <OrderEditor
                   flow={item.flow}
                   onChange={(flow) => {
                     commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, flow } : entry)));
@@ -228,7 +227,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   }}
                 />
               </div>
-              {item.flow.join() !== item.songFlow.join() ? (
+              {!samePartOrder(item.flow, item.songFlow) ? (
                 <button
                   type="button"
                   className="mt-2 text-sm font-semibold underline"

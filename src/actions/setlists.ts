@@ -7,6 +7,7 @@ import { isIsoDate } from "@/lib/format";
 import { isId } from "@/lib/ids";
 import { getSong } from "@/lib/queries";
 import { refreshApp } from "@/lib/refresh";
+import { invalidPartMessage, type Part } from "@/lib/parts";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, SetlistItem, SetlistMeta } from "@/lib/types";
 
@@ -109,9 +110,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     songTitle: song.title,
     artist: song.artist,
     originalKey: song.originalKey,
-    chartKey: song.chartKey,
     songFlow: song.flow,
-    sections: song.sections,
     sheets: song.sheets,
   };
   return { ok: true, data: item };
@@ -173,19 +172,15 @@ export async function setItemKey(itemId: string, key: string): Promise<ActionRes
   return { ok: true, data: null };
 }
 
-export async function setItemFlow(itemId: string, flow: string[]): Promise<ActionResult> {
-  if (!isId(itemId) || flow.length > 200 || flow.some((step) => !isId(step))) {
-    return { ok: false, message: "순서를 저장하지 못했습니다." };
-  }
+export async function setItemFlow(itemId: string, flow: Part[]): Promise<ActionResult> {
+  const invalid = invalidPartMessage(flow);
+  if (!isId(itemId) || invalid) return { ok: false, message: invalid ?? "순서를 저장하지 못했습니다." };
   const saved = withTransaction((db) => {
-    const row = db
-      .prepare("SELECT setlist_id AS setlistId, song_id AS songId FROM setlist_items WHERE id = ?")
-      .get(itemId) as Row | undefined;
+    const row = db.prepare("SELECT setlist_id AS setlistId FROM setlist_items WHERE id = ?").get(itemId) as
+      | Row
+      | undefined;
     if (!row) return false;
-    const sections = db.prepare("SELECT id FROM sections WHERE song_id = ?").all(text(row.songId)) as Row[];
-    const allowed = new Set(sections.map((section) => text(section.id)));
-    const clean = flow.filter((step) => allowed.has(step));
-    db.prepare("UPDATE setlist_items SET flow = ? WHERE id = ?").run(JSON.stringify(clean), itemId);
+    db.prepare("UPDATE setlist_items SET flow = ? WHERE id = ?").run(JSON.stringify(flow), itemId);
     touch(db, text(row.setlistId));
     return true;
   });
