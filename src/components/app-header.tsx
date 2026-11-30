@@ -16,8 +16,8 @@ export function AppHeader() {
     <header className="sticky top-0 z-30 border-b border-line bg-sheet px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:static tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:static desktop:z-auto desktop:min-h-screen desktop:border-r desktop:border-b-0 desktop:bg-menu desktop:px-4 desktop:py-8">
       <div className="flex items-center justify-between gap-3 tablet:block desktop:block">
         <Link href="/" className="flex items-baseline gap-2 desktop:block">
-          <span className="text-lg font-bold tablet:text-2xl">Paya</span>
-          <span className="text-sm text-muted">찬양 콘티</span>
+          <span className="text-lg font-bold tablet:text-2xl">PAYA </span>
+          <span className="text-sm text-muted">Praise God</span>
         </Link>
         <nav className="flex gap-1 tablet:mt-4 tablet:grid tablet:grid-cols-3 tablet:gap-2 desktop:mt-8 desktop:flex desktop:flex-col desktop:gap-1" aria-label="주요">
           {links.map((link) => {
