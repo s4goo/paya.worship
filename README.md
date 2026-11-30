@@ -31,6 +31,12 @@ npm run repertoire:check
 
 곡 제목은 하나만 허용합니다. 같은 제목이 있으면 추가와 동기화가 거절됩니다.
 
+`song.json`의 `categories`에 빠르기를 적을 수 있습니다. 값은 `느린곡`, `중간`, `빠른곡`입니다. 항목을 늘릴 때는 `src/lib/song-categories.ts`에 같은 형식으로 추가합니다.
+
+```json
+"categories": { "tempo": "느린곡" }
+```
+
 ## 실행
 
 ```bash

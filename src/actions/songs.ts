@@ -6,9 +6,17 @@ import { removeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
 import { DUPLICATE_TITLE_MESSAGE, duplicateTitleMessage, fixedSongMessage } from "@/lib/repertoire";
+import { normalizeCategories, serializeCategories } from "@/lib/song-categories";
 import { parseKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";
 import type { ActionResult, SongDraft } from "@/lib/types";
+
+function formCategoryEntries(formData: FormData) {
+  return [...formData.entries()].flatMap(([key, value]) => {
+    if (!key.startsWith("category.")) return [];
+    return [[key.slice("category.".length), String(value)]];
+  });
+}
 
 function changes(result: { changes: number | bigint }) {
   return Number(result.changes);
@@ -23,6 +31,8 @@ function validateDraft(draft: SongDraft) {
   if (!parseKey(draft.originalKey)) return "원곡 키를 확인해 주세요.";
   if (draft.youtubeUrl.trim() && !youtubeHref(draft.youtubeUrl)) return "유튜브 주소를 확인해 주세요.";
   if (draft.memo.length > 2000) return "메모는 2000자 이하로 적어 주세요.";
+  const categories = normalizeCategories(draft.categories);
+  if (categories.message) return categories.message;
   return null;
 }
 
@@ -36,6 +46,8 @@ export async function createSong(formData: FormData) {
   if (!parseKey(originalKey)) throw new Error("키를 확인해 주세요.");
   const duplicate = duplicateTitleMessage(getDb(), title);
   if (duplicate) throw new Error(duplicate);
+  const categories = normalizeCategories(Object.fromEntries(formCategoryEntries(formData)));
+  if (categories.message) throw new Error(categories.message);
 
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -43,11 +55,11 @@ export async function createSong(formData: FormData) {
     .prepare(
       `
       INSERT INTO songs (
-        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, flow, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', '', '', '[]', ?, ?)
+        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, categories, flow, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', '', '', ?, '[]', ?, ?)
     `,
     )
-    .run(id, title, artist, originalKey, originalKey, now, now);
+    .run(id, title, artist, originalKey, originalKey, serializeCategories(categories.categories), now, now);
   refreshApp();
   redirect(`/songs/${id}`);
 }
@@ -67,7 +79,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
     db.prepare(
       `
       UPDATE songs
-      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, updated_at = ?
+      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, categories = ?, updated_at = ?
       WHERE id = ?
     `,
     ).run(
@@ -77,6 +89,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
       draft.originalKey,
       youtubeHref(draft.youtubeUrl) ?? "",
       draft.memo.trim(),
+      serializeCategories(normalizeCategories(draft.categories).categories),
       Date.now(),
       draft.id,
     );

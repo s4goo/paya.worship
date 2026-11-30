@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseChart } from "./chart.ts";
-import { formatKeyShift, stepKey, transposeChart } from "./transpose.ts";
+import { compareKeys, formatKeyShift, stepKey, transposeChart } from "./transpose.ts";
+
+describe("compareKeys", () => {
+  it("orders original keys by pitch, with major before minor", () => {
+    assert.deepEqual(["Bb", "C", "Am", "G", "Cm"].sort(compareKeys), ["C", "Cm", "G", "Am", "Bb"]);
+  });
+});
 
 describe("stepKey", () => {
   it("walks major and minor keys by semitone", () => {

@@ -6,6 +6,7 @@ import { deleteSong, saveSong } from "@/actions/songs";
 import { Button } from "@/components/button";
 import { KeyField } from "@/components/key-field";
 import { SheetPanel } from "@/components/sheet-panel";
+import { SONG_CATEGORIES } from "@/lib/song-categories";
 import type { SongDetail, SongDraft } from "@/lib/types";
 import { youtubeHref } from "@/lib/youtube";
 
@@ -17,6 +18,7 @@ function toDraft(song: SongDetail): SongDraft {
     originalKey: song.originalKey,
     youtubeUrl: song.youtubeUrl,
     memo: song.memo,
+    categories: song.categories,
   };
 }
 
@@ -106,6 +108,26 @@ export function SongEditor({ song }: { song: SongDetail }) {
           ) : (
             <span className="inline-flex min-h-11 items-center px-3 text-sm text-muted">바로가기</span>
           )}
+        </div>
+        <div className="grid gap-4 desktop:grid-cols-2">
+          {SONG_CATEGORIES.map((category) => (
+            <label key={category.id} className="block">
+              <span className="mb-1 block text-sm text-muted">{category.label}</span>
+              <select
+                className="field"
+                disabled={fixed}
+                value={draft.categories[category.id] ?? ""}
+                onChange={(event) => setDraft({ ...draft, categories: { ...draft.categories, [category.id]: event.target.value } })}
+              >
+                <option value="">없음</option>
+                {category.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
         </div>
         <label className="block">
           <span className="mb-1 block text-sm text-muted">메모</span>

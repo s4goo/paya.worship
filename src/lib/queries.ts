@@ -2,6 +2,7 @@ import "server-only";
 import { io } from "next/cache";
 import type { SQLOutputValue } from "node:sqlite";
 import { getDb } from "@/lib/db";
+import { emptyCategories, normalizeCategories } from "@/lib/song-categories";
 import { formatISODate } from "@/lib/format";
 import { readParts, type LegacySection } from "@/lib/parts";
 import type {
@@ -25,6 +26,15 @@ function integer(value: SQLOutputValue | undefined) {
   if (typeof value === "number") return value;
   if (typeof value === "bigint") return Number(value);
   return 0;
+}
+
+function categoriesOf(value: SQLOutputValue | undefined) {
+  if (typeof value !== "string" || value.length === 0) return emptyCategories();
+  try {
+    return normalizeCategories(JSON.parse(value)).categories;
+  } catch {
+    return emptyCategories();
+  }
 }
 
 function jsonValue(value: SQLOutputValue | undefined) {
@@ -93,6 +103,7 @@ export async function listSongs(): Promise<SongSummary[]> {
         flow,
         updated_at AS updatedAt,
         catalog_slug AS catalogSlug,
+        categories,
         (SELECT COUNT(*) FROM sheets WHERE song_id = songs.id) AS sheetCount
       FROM songs
       ORDER BY title COLLATE NOCASE, title
@@ -109,6 +120,7 @@ export async function listSongs(): Promise<SongSummary[]> {
     sheetCount: integer(row.sheetCount),
     updatedAt: integer(row.updatedAt),
     fixed: text(row.catalogSlug).length > 0,
+    categories: categoriesOf(row.categories),
   }));
 }
 
@@ -148,7 +160,8 @@ export async function getSong(id: string): Promise<SongDetail | null> {
         flow,
         created_at AS createdAt,
         updated_at AS updatedAt,
-        catalog_slug AS catalogSlug
+        catalog_slug AS catalogSlug,
+        categories
       FROM songs
       WHERE id = ?
     `,
@@ -172,6 +185,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     createdAt: integer(row.createdAt),
     updatedAt: integer(row.updatedAt),
     fixed: text(row.catalogSlug).length > 0,
+    categories: categoriesOf(row.categories),
     sheets: sheets.map(mapSheet),
   };
 }

@@ -3,6 +3,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { isId } from "./ids.ts";
 import { MAX_SHEET_BYTES, SHEET_EXTENSIONS } from "./sheet-format.ts";
+import { emptyCategories, normalizeCategories, serializeCategories } from "./song-categories.ts";
 import { parseKey } from "./transpose.ts";
 import { youtubeHref } from "./youtube.ts";
 
@@ -24,6 +25,7 @@ export type CatalogSong = {
   originalKey: string;
   youtubeUrl: string;
   memo: string;
+  categories: Record<string, string>;
   sheets: CatalogSheet[];
 };
 
@@ -45,6 +47,7 @@ type SongRow = {
   originalKey: string;
   youtubeUrl: string;
   memo: string;
+  categories: string;
   catalogSlug: string | null;
 };
 
@@ -153,6 +156,7 @@ export function scaffoldRepertoireSong(root: string, title: string) {
     originalKey: "G",
     youtubeUrl: "",
     memo: "",
+    categories: emptyCategories(),
     sheets: [],
   };
   fs.mkdirSync(dir, { recursive: true });
@@ -246,6 +250,7 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
         original_key AS originalKey,
         youtube_url AS youtubeUrl,
         memo,
+        categories,
         catalog_slug AS catalogSlug
       FROM songs
       WHERE id = ?
@@ -257,25 +262,49 @@ function upsertSong(db: DatabaseSync, song: CatalogSong) {
     db.prepare(
       `
       INSERT INTO songs (
-        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, flow, created_at, updated_at, catalog_slug
-      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', ?, ?, '[]', ?, ?, ?)
+        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, categories, flow, created_at, updated_at, catalog_slug
+      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', ?, ?, ?, '[]', ?, ?, ?)
     `,
-    ).run(song.id, song.title, song.artist, song.originalKey, song.originalKey, song.youtubeUrl, song.memo, now, now, song.slug);
+    ).run(
+      song.id,
+      song.title,
+      song.artist,
+      song.originalKey,
+      song.originalKey,
+      song.youtubeUrl,
+      song.memo,
+      serializeCategories(song.categories),
+      now,
+      now,
+      song.slug,
+    );
   } else if (
     current.title !== song.title ||
     current.artist !== song.artist ||
     current.originalKey !== song.originalKey ||
     current.youtubeUrl !== song.youtubeUrl ||
     current.memo !== song.memo ||
+    current.categories !== serializeCategories(song.categories) ||
     current.catalogSlug !== song.slug
   ) {
     db.prepare(
       `
       UPDATE songs
-      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, catalog_slug = ?, updated_at = ?
+      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, categories = ?, catalog_slug = ?, updated_at = ?
       WHERE id = ?
     `,
-    ).run(song.title, song.artist, song.originalKey, song.originalKey, song.youtubeUrl, song.memo, song.slug, now, song.id);
+    ).run(
+      song.title,
+      song.artist,
+      song.originalKey,
+      song.originalKey,
+      song.youtubeUrl,
+      song.memo,
+      serializeCategories(song.categories),
+      song.slug,
+      now,
+      song.id,
+    );
   }
 
   syncSheets(db, song, now);
@@ -355,6 +384,9 @@ function readSongFolder(root: string, slug: string) {
   const originalKey = typeof record.originalKey === "string" ? record.originalKey.trim() : "";
   const youtubeRaw = typeof record.youtubeUrl === "string" ? record.youtubeUrl.trim() : "";
   const memo = typeof record.memo === "string" ? record.memo.trim() : "";
+  const parsedCategories = normalizeCategories(record.categories);
+  if (parsedCategories.message) issues.push({ slug, message: parsedCategories.message });
+  const categories = parsedCategories.categories;
 
   if (!isId(id)) issues.push({ slug, message: "곡 id를 확인해 주세요." });
   if (!title) issues.push({ slug, message: "곡 제목을 입력해 주세요." });
@@ -384,7 +416,7 @@ function readSongFolder(root: string, slug: string) {
 
   if (issues.length > 0) return { song: null, issues };
   return {
-    song: { slug, id, title, artist, originalKey, youtubeUrl, memo, sheets },
+    song: { slug, id, title, artist, originalKey, youtubeUrl, memo, categories, sheets },
     issues,
   };
 }

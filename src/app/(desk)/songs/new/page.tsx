@@ -2,6 +2,7 @@ import { createSong } from "@/actions/songs";
 import { Button } from "@/components/button";
 import { KeyField } from "@/components/key-field";
 import { PageHeader } from "@/components/page-header";
+import { SONG_CATEGORIES } from "@/lib/song-categories";
 
 export const metadata = { title: "새 곡" };
 
@@ -22,6 +23,19 @@ export default function NewSongPage() {
           <span className="mb-1 block text-sm text-muted">원곡 키</span>
           <KeyField id="original-key" name="originalKey" defaultValue="G" />
         </label>
+        {SONG_CATEGORIES.map((category) => (
+          <label key={category.id} className="block">
+            <span className="mb-1 block text-sm text-muted">{category.label}</span>
+            <select name={`category.${category.id}`} className="field" defaultValue="">
+              <option value="">없음</option>
+              {category.options.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ))}
+            </select>
+          </label>
+        ))}
         <Button type="submit">곡 만들기</Button>
       </form>
     </div>

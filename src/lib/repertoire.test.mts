@@ -69,7 +69,8 @@ function openDb() {
       flow TEXT NOT NULL DEFAULT '[]',
       created_at INTEGER NOT NULL,
       updated_at INTEGER NOT NULL,
-      catalog_slug TEXT
+      catalog_slug TEXT,
+      categories TEXT NOT NULL DEFAULT '{}'
     );
     CREATE TABLE sheets (
       id TEXT PRIMARY KEY,
@@ -115,6 +116,19 @@ afterEach(() => {
 });
 
 describe("loadCatalog", () => {
+  it("keeps a tempo written in song.json and rejects an unknown one", () => {
+    const root = tempRoot();
+    writeSong(root, "slow", baseSong({ categories: { tempo: "느린곡" } }));
+    const loaded = loadCatalog(root);
+    assert.equal(loaded.issues.length, 0);
+    assert.equal(loaded.songs[0]?.categories.tempo, "느린곡");
+
+    writeSong(root, "slow", baseSong({ categories: { tempo: "아주빠름" } }));
+    const invalid = loadCatalog(root);
+    assert.equal(invalid.songs.length, 0);
+    assert.match(invalid.issues[0]?.message ?? "", /빠르기/);
+  });
+
   it("rejects two fixed songs with the same title", () => {
     const root = tempRoot();
     writeSong(root, "one", baseSong());

@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS songs (
   flow TEXT NOT NULL DEFAULT '[]',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
-  catalog_slug TEXT
+  catalog_slug TEXT,
+  categories TEXT NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE IF NOT EXISTS sections (
@@ -104,6 +105,7 @@ function migrate(db: DatabaseSync) {
   const songs = columnNames(db, "songs");
   if (!songs.includes("youtube_url")) db.exec("ALTER TABLE songs ADD COLUMN youtube_url TEXT NOT NULL DEFAULT ''");
   if (!songs.includes("catalog_slug")) db.exec("ALTER TABLE songs ADD COLUMN catalog_slug TEXT");
+  if (!songs.includes("categories")) db.exec("ALTER TABLE songs ADD COLUMN categories TEXT NOT NULL DEFAULT '{}'");
   const sheets = columnNames(db, "sheets");
   if (!sheets.includes("catalog_file")) db.exec("ALTER TABLE sheets ADD COLUMN catalog_file TEXT NOT NULL DEFAULT ''");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS songs_catalog_slug_idx ON songs(catalog_slug) WHERE catalog_slug IS NOT NULL");

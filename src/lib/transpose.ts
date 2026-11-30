@@ -47,6 +47,16 @@ export function noteToIndex(note: string) {
   return PITCH_CLASS[note] ?? null;
 }
 
+export function compareKeys(left: string, right: string) {
+  const a = parseKey(left);
+  const b = parseKey(right);
+  if (!a || !b) return left.localeCompare(right, "ko");
+  const pitch = (noteToIndex(a.root) ?? 0) - (noteToIndex(b.root) ?? 0);
+  if (pitch !== 0) return pitch;
+  if (a.minor !== b.minor) return a.minor ? 1 : -1;
+  return left.localeCompare(right, "ko");
+}
+
 function mod(value: number, base: number) {
   return ((value % base) + base) % base;
 }

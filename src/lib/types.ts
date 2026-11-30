@@ -25,6 +25,7 @@ export type SongDetail = {
   createdAt: number;
   updatedAt: number;
   fixed: boolean;
+  categories: Record<string, string>;
   sheets: Sheet[];
 };
 
@@ -35,6 +36,7 @@ export type SongDraft = {
   originalKey: string;
   youtubeUrl: string;
   memo: string;
+  categories: Record<string, string>;
 };
 
 export type SongSummary = {
@@ -46,6 +48,7 @@ export type SongSummary = {
   sheetCount: number;
   updatedAt: number;
   fixed: boolean;
+  categories: Record<string, string>;
 };
 
 export type SongOption = {
