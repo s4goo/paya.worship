@@ -19,7 +19,7 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { samePartOrder } from "@/lib/parts";
-import { youtubeHref } from "@/lib/youtube";
+import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
 
@@ -34,6 +34,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const [notes, setNotes] = useState(setlist.notes);
   const [songId, setSongId] = useState(songs[0]?.id ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
+  const playlistHref = youtubePlaylistHref(items.map((item) => item.youtubeUrl));
+  const missingVideos = items.filter((item) => !youtubeVideoId(item.youtubeUrl)).length;
 
   function commit(next: SetlistItem[]) {
     itemsRef.current = next;
@@ -70,6 +72,16 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
         actions={
           <>
             <ButtonLink href={`/setlists/${setlist.id}/present`}>크게 보기</ButtonLink>
+            {playlistHref ? (
+              <a
+                className="inline-flex min-h-11 items-center justify-center border border-line bg-sheet px-3 text-sm font-semibold hover:bg-wash"
+                href={playlistHref}
+                target="_blank"
+                rel="noreferrer"
+              >
+                재생목록
+              </a>
+            ) : null}
             <Button
               tone="danger"
               onClick={async () => {
@@ -88,6 +100,10 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
           </>
         }
       />
+
+      {playlistHref && missingVideos > 0 ? (
+        <p className="text-sm text-muted">유튜브 링크가 없는 {missingVideos}곡은 재생목록에서 빠집니다.</p>
+      ) : null}
 
       <section className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
         <label className="block sm:col-span-2">

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test src/lib/transpose.test.mts"
+    "test": "node --experimental-strip-types --test src/lib/transpose.test.mts src/lib/youtube.test.mts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
