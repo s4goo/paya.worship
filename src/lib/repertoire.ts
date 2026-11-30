@@ -64,6 +64,22 @@ export function repertoireRoot() {
   return path.resolve(process.cwd(), "repertoire");
 }
 
+export function repertoireRevision(root = repertoireRoot()) {
+  if (!fs.existsSync(root)) return "";
+  const stamps: string[] = [];
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+    const dir = path.join(root, entry.name);
+    const files = fs.readdirSync(dir).sort();
+    const fileStamps = files.map((name) => {
+      const stat = fs.statSync(path.join(dir, name));
+      return `${name}:${stat.mtimeMs}:${stat.size}`;
+    });
+    stamps.push(`${entry.name}:${fileStamps.join(",")}`);
+  }
+  return stamps.sort().join("|");
+}
+
 export function repertoireSlug(title: string) {
   return title
     .trim()

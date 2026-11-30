@@ -10,6 +10,7 @@ import {
   duplicateTitleMessage,
   fixedSongMessage,
   loadCatalog,
+  repertoireRevision,
   scaffoldRepertoireSong,
   syncRepertoire,
 } from "./repertoire.ts";
@@ -136,6 +137,16 @@ describe("loadCatalog", () => {
     const loaded = loadCatalog(root);
     assert.equal(loaded.songs.length, 0);
     assert.equal(loaded.issues.some((issue) => issue.message === "같은 제목의 고정 곡이 있습니다."), true);
+  });
+});
+
+describe("repertoireRevision", () => {
+  it("changes when a song file changes", () => {
+    const root = tempRoot();
+    writeSong(root, "slow", baseSong({ categories: { tempo: "느린곡" } }));
+    const before = repertoireRevision(root);
+    writeSong(root, "slow", baseSong({ title: "아침을 열며 2", categories: { tempo: "빠른곡" } }));
+    assert.notEqual(repertoireRevision(root), before);
   });
 });
 

@@ -2,10 +2,14 @@ import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { ensureDataDirs, dataRoot } from "@/lib/files";
-import { syncRepertoire } from "@/lib/repertoire";
+import { repertoireRevision, syncRepertoire } from "@/lib/repertoire";
 import { seedIfNeeded } from "@/lib/seed";
 
-const globalForDb = globalThis as unknown as { payaDb?: DatabaseSync; payaRepertoireSynced?: boolean };
+const globalForDb = globalThis as unknown as {
+  payaDb?: DatabaseSync;
+  payaSeeded?: boolean;
+  payaRepertoireRevision?: string;
+};
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS songs (
@@ -89,10 +93,14 @@ export function getDb() {
     globalForDb.payaDb = db;
   }
   migrate(globalForDb.payaDb);
-  if (!globalForDb.payaRepertoireSynced) {
+  if (!globalForDb.payaSeeded) {
     seedIfNeeded(globalForDb.payaDb);
+    globalForDb.payaSeeded = true;
+  }
+  const revision = repertoireRevision();
+  if (globalForDb.payaRepertoireRevision !== revision) {
     syncRepertoire(globalForDb.payaDb);
-    globalForDb.payaRepertoireSynced = true;
+    globalForDb.payaRepertoireRevision = revision;
   }
   return globalForDb.payaDb;
 }
