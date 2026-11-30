@@ -1,16 +1,9 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { MAX_SHEET_BYTES, SHEET_EXTENSIONS } from "@/lib/sheet-format";
 
-export const SHEET_EXTENSIONS: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".gif": "image/gif",
-};
-
-export const MAX_SHEET_BYTES = 20 * 1024 * 1024;
+export { MAX_SHEET_BYTES, SHEET_EXTENSIONS };
 
 export function dataRoot() {
   return path.resolve(process.cwd(), "data");

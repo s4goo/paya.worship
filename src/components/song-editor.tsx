@@ -22,6 +22,7 @@ function toDraft(song: SongDetail): SongDraft {
 
 export function SongEditor({ song }: { song: SongDetail }) {
   const router = useRouter();
+  const fixed = song.fixed;
   const [draft, setDraft] = useState(() => toDraft(song));
   const [baseline, setBaseline] = useState(() => JSON.stringify(toDraft(song)));
   const [saving, setSaving] = useState(false);
@@ -66,16 +67,21 @@ export function SongEditor({ song }: { song: SongDetail }) {
       <section className="grid gap-4">
         <label className="block">
           <span className="mb-1 block text-sm text-muted">제목</span>
-          <input className="field text-xl font-semibold" value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+          <input
+            className="field text-xl font-semibold"
+            value={draft.title}
+            readOnly={fixed}
+            onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+          />
         </label>
         <label className="block">
           <span className="mb-1 block text-sm text-muted">아티스트</span>
-          <input className="field" value={draft.artist} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
+          <input className="field" value={draft.artist} readOnly={fixed} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
         </label>
         <div className="grid gap-4 wide:grid-cols-[12rem_minmax(0,1fr)_auto] wide:items-end">
           <label className="block">
             <span className="mb-1 block text-sm text-muted">원곡 키</span>
-            <KeyField value={draft.originalKey} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
+            <KeyField value={draft.originalKey} disabled={fixed} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
           </label>
           <label className="block min-w-0">
             <span className="mb-1 block text-sm text-muted">유튜브</span>
@@ -84,6 +90,7 @@ export function SongEditor({ song }: { song: SongDetail }) {
               inputMode="url"
               placeholder="https://youtu.be/..."
               value={draft.youtubeUrl}
+              readOnly={fixed}
               onChange={(event) => setDraft({ ...draft, youtubeUrl: event.target.value })}
             />
           </label>
@@ -102,24 +109,28 @@ export function SongEditor({ song }: { song: SongDetail }) {
         </div>
         <label className="block">
           <span className="mb-1 block text-sm text-muted">메모</span>
-          <textarea className="field" value={draft.memo} onChange={(event) => setDraft({ ...draft, memo: event.target.value })} />
+          <textarea className="field" value={draft.memo} readOnly={fixed} onChange={(event) => setDraft({ ...draft, memo: event.target.value })} />
         </label>
       </section>
 
-      <SheetPanel songId={song.id} sheets={song.sheets} />
+      <SheetPanel songId={song.id} sheets={song.sheets} fixed={fixed} />
 
       <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:-mx-8 wide:flex-row wide:items-center wide:justify-between wide:px-8">
         <p className={`text-sm ${message ? "text-danger" : "text-muted"}`}>
-          {message ?? (dirty ? "아직 저장하지 않은 수정이 있습니다." : "곡 정보가 저장되어 있습니다. 악보는 올리면 바로 저장됩니다.")}
+          {fixed
+            ? "고정 곡입니다. 내용과 악보는 repertoire 폴더에서 수정합니다."
+            : (message ?? (dirty ? "아직 저장하지 않은 수정이 있습니다." : "곡 정보가 저장되어 있습니다. 악보는 올리면 바로 저장됩니다."))}
         </p>
-        <div className="grid grid-cols-2 gap-2 wide:flex">
-          <Button tone="danger" onClick={remove}>
-            곡 삭제
-          </Button>
-          <Button onClick={save} disabled={!dirty || saving}>
-            {saving ? "저장 중" : "곡 저장"}
-          </Button>
-        </div>
+        {fixed ? null : (
+          <div className="grid grid-cols-2 gap-2 wide:flex">
+            <Button tone="danger" onClick={remove}>
+              곡 삭제
+            </Button>
+            <Button onClick={save} disabled={!dirty || saving}>
+              {saving ? "저장 중" : "곡 저장"}
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );

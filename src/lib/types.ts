@@ -24,6 +24,7 @@ export type SongDetail = {
   flow: Part[];
   createdAt: number;
   updatedAt: number;
+  fixed: boolean;
   sheets: Sheet[];
 };
 
@@ -44,6 +45,7 @@ export type SongSummary = {
   partCount: number;
   sheetCount: number;
   updatedAt: number;
+  fixed: boolean;
 };
 
 export type SongOption = {

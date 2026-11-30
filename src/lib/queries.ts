@@ -92,6 +92,7 @@ export async function listSongs(): Promise<SongSummary[]> {
         original_key AS originalKey,
         flow,
         updated_at AS updatedAt,
+        catalog_slug AS catalogSlug,
         (SELECT COUNT(*) FROM sheets WHERE song_id = songs.id) AS sheetCount
       FROM songs
       ORDER BY title COLLATE NOCASE, title
@@ -107,6 +108,7 @@ export async function listSongs(): Promise<SongSummary[]> {
     partCount: readParts(jsonValue(row.flow)).length,
     sheetCount: integer(row.sheetCount),
     updatedAt: integer(row.updatedAt),
+    fixed: text(row.catalogSlug).length > 0,
   }));
 }
 
@@ -145,7 +147,8 @@ export async function getSong(id: string): Promise<SongDetail | null> {
         memo,
         flow,
         created_at AS createdAt,
-        updated_at AS updatedAt
+        updated_at AS updatedAt,
+        catalog_slug AS catalogSlug
       FROM songs
       WHERE id = ?
     `,
@@ -168,6 +171,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     flow: readParts(jsonValue(row.flow), sections.map(mapLegacy)),
     createdAt: integer(row.createdAt),
     updatedAt: integer(row.updatedAt),
+    fixed: text(row.catalogSlug).length > 0,
     sheets: sheets.map(mapSheet),
   };
 }
@@ -360,9 +364,15 @@ export async function getSheetFile(id: string) {
   const row = getDb()
     .prepare(
       `
-      SELECT stored_name AS storedName, original_name AS originalName, mime
+      SELECT
+        sheets.stored_name AS storedName,
+        sheets.original_name AS originalName,
+        sheets.mime AS mime,
+        sheets.catalog_file AS catalogFile,
+        songs.catalog_slug AS catalogSlug
       FROM sheets
-      WHERE id = ?
+      JOIN songs ON songs.id = sheets.song_id
+      WHERE sheets.id = ?
     `,
     )
     .get(id) as Row | undefined;
@@ -371,5 +381,7 @@ export async function getSheetFile(id: string) {
     storedName: text(row.storedName),
     originalName: text(row.originalName),
     mime: text(row.mime),
+    catalogFile: text(row.catalogFile),
+    catalogSlug: text(row.catalogSlug),
   };
 }

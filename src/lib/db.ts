@@ -2,9 +2,10 @@ import "server-only";
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { ensureDataDirs, dataRoot } from "@/lib/files";
+import { syncRepertoire } from "@/lib/repertoire";
 import { seedIfNeeded } from "@/lib/seed";
 
-const globalForDb = globalThis as unknown as { payaDb?: DatabaseSync };
+const globalForDb = globalThis as unknown as { payaDb?: DatabaseSync; payaRepertoireSynced?: boolean };
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS songs (
@@ -18,7 +19,8 @@ CREATE TABLE IF NOT EXISTS songs (
   memo TEXT NOT NULL DEFAULT '',
   flow TEXT NOT NULL DEFAULT '[]',
   created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
+  updated_at INTEGER NOT NULL,
+  catalog_slug TEXT
 );
 
 CREATE TABLE IF NOT EXISTS sections (
@@ -40,7 +42,8 @@ CREATE TABLE IF NOT EXISTS sheets (
   mime TEXT NOT NULL,
   label TEXT NOT NULL DEFAULT '악보',
   sheet_key TEXT NOT NULL DEFAULT '',
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  catalog_file TEXT NOT NULL DEFAULT ''
 );
 
 CREATE INDEX IF NOT EXISTS sheets_song_idx ON sheets(song_id);
@@ -82,14 +85,28 @@ export function getDb() {
     db.exec("PRAGMA foreign_keys = ON");
     db.exec("PRAGMA busy_timeout = 3000");
     db.exec(SCHEMA);
-    seedIfNeeded(db);
     globalForDb.payaDb = db;
   }
-  const songColumns = globalForDb.payaDb.prepare("PRAGMA table_info(songs)").all() as { name: string }[];
-  if (!songColumns.some((column) => column.name === "youtube_url")) {
-    globalForDb.payaDb.exec("ALTER TABLE songs ADD COLUMN youtube_url TEXT NOT NULL DEFAULT ''");
+  migrate(globalForDb.payaDb);
+  if (!globalForDb.payaRepertoireSynced) {
+    seedIfNeeded(globalForDb.payaDb);
+    syncRepertoire(globalForDb.payaDb);
+    globalForDb.payaRepertoireSynced = true;
   }
   return globalForDb.payaDb;
+}
+
+function columnNames(db: DatabaseSync, table: string) {
+  return (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((column) => column.name);
+}
+
+function migrate(db: DatabaseSync) {
+  const songs = columnNames(db, "songs");
+  if (!songs.includes("youtube_url")) db.exec("ALTER TABLE songs ADD COLUMN youtube_url TEXT NOT NULL DEFAULT ''");
+  if (!songs.includes("catalog_slug")) db.exec("ALTER TABLE songs ADD COLUMN catalog_slug TEXT");
+  const sheets = columnNames(db, "sheets");
+  if (!sheets.includes("catalog_file")) db.exec("ALTER TABLE sheets ADD COLUMN catalog_file TEXT NOT NULL DEFAULT ''");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS songs_catalog_slug_idx ON songs(catalog_slug) WHERE catalog_slug IS NOT NULL");
 }
 
 export function withTransaction<T>(fn: (db: DatabaseSync) => T) {

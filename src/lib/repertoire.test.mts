@@ -1,0 +1,226 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, describe, it } from "node:test";
+import {
+  DUPLICATE_TITLE_MESSAGE,
+  FIXED_SONG_MESSAGE,
+  duplicateTitleMessage,
+  fixedSongMessage,
+  loadCatalog,
+  scaffoldRepertoireSong,
+  syncRepertoire,
+} from "./repertoire.ts";
+
+const SONG_ID = "6f0c9a2e-7b14-4d3a-8e21-9c5b0a1d2e3f";
+const OTHER_ID = "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const SETLIST_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+const roots: string[] = [];
+
+function tempRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "paya-repertoire-"));
+  roots.push(root);
+  return root;
+}
+
+function writeSong(root: string, slug: string, song: unknown, sheets: Record<string, Buffer> = { "lead.png": PNG }) {
+  const dir = path.join(root, slug);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "song.json"), JSON.stringify(song));
+  for (const [name, bytes] of Object.entries(sheets)) {
+    fs.writeFileSync(path.join(dir, name), bytes);
+  }
+}
+
+function baseSong(overrides: Record<string, unknown> = {}) {
+  return {
+    id: SONG_ID,
+    title: "아침을 열며",
+    artist: "팀",
+    originalKey: "G",
+    youtubeUrl: "",
+    memo: "",
+    sheets: [{ file: "lead.png", label: "악보", key: "G" }],
+    ...overrides,
+  };
+}
+
+function openDb() {
+  const db = new DatabaseSync(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec(`
+    CREATE TABLE songs (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      artist TEXT NOT NULL DEFAULT '',
+      original_key TEXT NOT NULL DEFAULT 'C',
+      chart_key TEXT NOT NULL DEFAULT 'C',
+      tempo INTEGER,
+      time_signature TEXT NOT NULL DEFAULT '4/4',
+      youtube_url TEXT NOT NULL DEFAULT '',
+      memo TEXT NOT NULL DEFAULT '',
+      flow TEXT NOT NULL DEFAULT '[]',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL,
+      catalog_slug TEXT
+    );
+    CREATE TABLE sheets (
+      id TEXT PRIMARY KEY,
+      song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
+      stored_name TEXT NOT NULL,
+      original_name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      label TEXT NOT NULL DEFAULT '악보',
+      sheet_key TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      catalog_file TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE setlists (
+      id TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      service_date TEXT NOT NULL,
+      service_label TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE TABLE setlist_items (
+      id TEXT PRIMARY KEY,
+      setlist_id TEXT NOT NULL REFERENCES setlists(id) ON DELETE CASCADE,
+      song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE RESTRICT,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      performance_key TEXT NOT NULL,
+      flow TEXT,
+      notes TEXT NOT NULL DEFAULT ''
+    );
+  `);
+  return db;
+}
+
+function songRow(db: DatabaseSync, id = SONG_ID) {
+  return db.prepare("SELECT title, artist, original_key AS originalKey, catalog_slug AS catalogSlug FROM songs WHERE id = ?").get(id) as
+    | { title: string; artist: string; originalKey: string; catalogSlug: string | null }
+    | undefined;
+}
+
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
+
+describe("loadCatalog", () => {
+  it("rejects two fixed songs with the same title", () => {
+    const root = tempRoot();
+    writeSong(root, "one", baseSong());
+    writeSong(root, "two", baseSong({ id: OTHER_ID, title: "아침을 열며" }));
+    const loaded = loadCatalog(root);
+    assert.equal(loaded.songs.length, 0);
+    assert.equal(loaded.issues.some((issue) => issue.message === "같은 제목의 고정 곡이 있습니다."), true);
+  });
+});
+
+describe("scaffoldRepertoireSong", () => {
+  it("does not create a second folder with the same title", () => {
+    const root = tempRoot();
+    const created = scaffoldRepertoireSong(root, "아침을 열며");
+    assert.equal(created.ok, true);
+    const again = scaffoldRepertoireSong(root, " 아침을 열며 ");
+    assert.deepEqual(again, { ok: false, message: DUPLICATE_TITLE_MESSAGE });
+  });
+});
+
+describe("syncRepertoire", () => {
+  it("inserts a fixed song and keeps the same sheet when run again", () => {
+    const root = tempRoot();
+    const db = openDb();
+    writeSong(root, "morning", baseSong());
+    const logs: string[] = [];
+    syncRepertoire(db, root, (message) => logs.push(message));
+    const song = songRow(db);
+    assert.equal(song?.title, "아침을 열며");
+    assert.equal(song?.catalogSlug, "morning");
+    const firstSheets = db.prepare("SELECT id, catalog_file AS catalogFile, label FROM sheets").all() as {
+      id: string;
+      catalogFile: string;
+      label: string;
+    }[];
+    assert.equal(firstSheets.length, 1);
+    assert.equal(firstSheets[0]?.catalogFile, "lead.png");
+    assert.equal(fixedSongMessage(db, SONG_ID), FIXED_SONG_MESSAGE);
+
+    const changed = baseSong({ title: "아침을 엽니다", artist: "인도", sheets: [{ file: "lead.png", label: "리드", key: "A" }] });
+    writeSong(root, "morning", changed);
+    syncRepertoire(db, root, (message) => logs.push(message));
+    assert.equal(songRow(db)?.title, "아침을 엽니다");
+    const secondSheets = db.prepare("SELECT id, label, sheet_key AS sheetKey FROM sheets").all() as {
+      id: string;
+      label: string;
+      sheetKey: string;
+    }[];
+    assert.equal(secondSheets.length, 1);
+    assert.equal(secondSheets[0]?.id, firstSheets[0]?.id);
+    assert.equal(secondSheets[0]?.label, "리드");
+    assert.equal(secondSheets[0]?.sheetKey, "A");
+    assert.deepEqual(logs, []);
+    db.close();
+  });
+
+  it("skips a fixed song whose title belongs to another song", () => {
+    const root = tempRoot();
+    const db = openDb();
+    const now = Date.now();
+    db.prepare(
+      `
+      INSERT INTO songs (
+        id, title, artist, original_key, chart_key, youtube_url, memo, flow, created_at, updated_at
+      ) VALUES (?, '아침을 열며', '', 'C', 'C', '', '', '[]', ?, ?)
+    `,
+    ).run(OTHER_ID, now, now);
+    writeSong(root, "morning", baseSong());
+    const logs: string[] = [];
+    syncRepertoire(db, root, (message) => logs.push(message));
+    assert.equal(songRow(db), undefined);
+    assert.equal(songRow(db, OTHER_ID)?.title, "아침을 열며");
+    assert.equal(logs.length, 1);
+    assert.match(logs[0] ?? "", /같은 제목의 곡이 이미 있습니다/);
+    assert.equal(duplicateTitleMessage(db, "아침을 열며"), DUPLICATE_TITLE_MESSAGE);
+    assert.equal(duplicateTitleMessage(db, "다른 곡"), null);
+    db.close();
+  });
+
+  it("removes an unused fixed song when its folder is gone and keeps one that is on a setlist", () => {
+    const root = tempRoot();
+    const db = openDb();
+    writeSong(root, "morning", baseSong());
+    writeSong(root, "walk", baseSong({ id: OTHER_ID, title: "함께 걷는 길" }));
+    syncRepertoire(db, root, () => {});
+    const now = Date.now();
+    db.prepare(
+      `
+      INSERT INTO setlists (id, title, service_date, service_label, notes, created_at, updated_at)
+      VALUES (?, '주일', '2026-12-06', '주일 1부', '', ?, ?)
+    `,
+    ).run(SETLIST_ID, now, now);
+    db.prepare(
+      `
+      INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, notes)
+      VALUES (?, ?, ?, 0, 'G', '')
+    `,
+    ).run("bbbbbbbb-cccc-4ddd-8eee-ffffffffffff", SETLIST_ID, SONG_ID);
+
+    fs.rmSync(path.join(root, "morning"), { recursive: true, force: true });
+    fs.rmSync(path.join(root, "walk"), { recursive: true, force: true });
+    const logs: string[] = [];
+    syncRepertoire(db, root, (message) => logs.push(message));
+    assert.equal(songRow(db)?.catalogSlug, "morning");
+    assert.equal(songRow(db, OTHER_ID), undefined);
+    assert.equal(logs.some((message) => message.includes("콘티에 들어 있어서")), true);
+    db.close();
+  });
+});

@@ -6,7 +6,7 @@ import { MAJOR_KEYS, MINOR_KEYS } from "@/lib/transpose";
 import type { Sheet } from "@/lib/types";
 import { Button } from "@/components/button";
 
-export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[] }) {
+export function SheetPanel({ songId, sheets, fixed = false }: { songId: string; sheets: Sheet[]; fixed?: boolean }) {
   const [items, setItems] = useState(sheets);
   const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -31,8 +31,11 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
   return (
     <section className="border-t border-line pt-6">
       <h2 className="text-lg font-semibold">악보</h2>
-      <p className="mt-1 text-sm text-muted">악보 이미지를 올리면 이 곡에 붙어 있습니다.</p>
+      <p className="mt-1 text-sm text-muted">
+        {fixed ? "고정 곡의 악보는 repertoire 폴더에 있습니다." : "악보 이미지를 올리면 이 곡에 붙어 있습니다."}
+      </p>
 
+      {fixed ? null : (
       <form onSubmit={onUpload} className="mt-4 grid gap-3 desktop:grid-cols-[minmax(0,1fr)_10rem_auto] desktop:items-end">
         <input type="hidden" name="songId" value={songId} />
         <label className="block text-sm">
@@ -59,6 +62,7 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
           {pending ? "올리는 중" : "올리기"}
         </Button>
       </form>
+      )}
       {message ? <p className="mt-3 text-sm text-danger">{message}</p> : null}
 
       <ul className="mt-5 space-y-3">
@@ -80,23 +84,26 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
                   <a className="inline-flex items-center border border-line px-3 py-2 text-sm font-semibold hover:bg-wash" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
                     새 탭
                   </a>
-                  <Button
-                    tone="danger"
-                    onClick={async () => {
-                      if (!window.confirm("이 악보 파일을 삭제합니다.")) return;
-                      const result = await deleteSheet(sheet.id);
-                      if (!result.ok) {
-                        setMessage(result.message);
-                        return;
-                      }
-                      setItems((current) => current.filter((item) => item.id !== sheet.id));
-                      if (openId === sheet.id) setOpenId(null);
-                    }}
-                  >
-                    삭제
-                  </Button>
+                  {fixed ? null : (
+                    <Button
+                      tone="danger"
+                      onClick={async () => {
+                        if (!window.confirm("이 악보 파일을 삭제합니다.")) return;
+                        const result = await deleteSheet(sheet.id);
+                        if (!result.ok) {
+                          setMessage(result.message);
+                          return;
+                        }
+                        setItems((current) => current.filter((item) => item.id !== sheet.id));
+                        if (openId === sheet.id) setOpenId(null);
+                      }}
+                    >
+                      삭제
+                    </Button>
+                  )}
                 </div>
               </div>
+              {fixed ? null : (
               <div className="mt-3 max-w-xs">
                 <input
                   className="field"
@@ -115,6 +122,7 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
                   }}
                 />
               </div>
+              )}
               {open ? (
                 <div className="mt-3 overflow-hidden border border-line bg-sheet">
                   {image ? (

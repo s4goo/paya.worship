@@ -7,12 +7,14 @@ export function KeyField({
   value,
   defaultValue = "G",
   onChange,
+  disabled = false,
 }: {
   name?: string;
   id?: string;
   value?: string;
   defaultValue?: string;
   onChange?: (value: string) => void;
+  disabled?: boolean;
 }) {
   const current = value ?? defaultValue;
   const known = new Set<string>([...MAJOR_KEYS, ...MINOR_KEYS]);
@@ -23,6 +25,7 @@ export function KeyField({
       id={id}
       name={name}
       className="field"
+      disabled={disabled}
       {...(controlled
         ? { value, onChange: (event: ChangeEvent<HTMLSelectElement>) => onChange?.(event.target.value) }
         : { defaultValue })}

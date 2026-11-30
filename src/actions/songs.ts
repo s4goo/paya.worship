@@ -5,6 +5,7 @@ import { getDb, withTransaction } from "@/lib/db";
 import { removeSheetFile } from "@/lib/files";
 import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
+import { DUPLICATE_TITLE_MESSAGE, duplicateTitleMessage, fixedSongMessage } from "@/lib/repertoire";
 import { parseKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";
 import type { ActionResult, SongDraft } from "@/lib/types";
@@ -33,6 +34,8 @@ export async function createSong(formData: FormData) {
   if (title.length > 120) throw new Error("곡 제목은 120자 이하로 적어 주세요.");
   if (artist.length > 120) throw new Error("아티스트 이름은 120자 이하로 적어 주세요.");
   if (!parseKey(originalKey)) throw new Error("키를 확인해 주세요.");
+  const duplicate = duplicateTitleMessage(getDb(), title);
+  if (duplicate) throw new Error(duplicate);
 
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -52,11 +55,15 @@ export async function createSong(formData: FormData) {
 export async function saveSong(draft: SongDraft): Promise<ActionResult> {
   const message = validateDraft(draft);
   if (message) return { ok: false, message };
+  const fixed = fixedSongMessage(getDb(), draft.id);
+  if (fixed) return { ok: false, message: fixed };
 
   const title = draft.title.trim();
   const saved = withTransaction((db) => {
     const existing = db.prepare("SELECT id FROM songs WHERE id = ?").get(draft.id);
     if (!existing) return false;
+    const duplicate = duplicateTitleMessage(db, title, draft.id);
+    if (duplicate) return duplicate;
     db.prepare(
       `
       UPDATE songs
@@ -76,6 +83,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
     return true;
   });
 
+  if (saved === DUPLICATE_TITLE_MESSAGE) return { ok: false, message: saved };
   if (!saved) return { ok: false, message: "곡을 찾지 못했습니다." };
   refreshApp();
   return { ok: true, data: null };
@@ -84,6 +92,8 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
 export async function deleteSong(songId: string): Promise<ActionResult> {
   if (!isId(songId)) return { ok: false, message: "곡을 찾지 못했습니다." };
   const db = getDb();
+  const fixed = fixedSongMessage(db, songId);
+  if (fixed) return { ok: false, message: fixed };
   const used = db.prepare("SELECT COUNT(*) AS count FROM setlist_items WHERE song_id = ?").get(songId) as
     | { count: number | bigint }
     | undefined;
