@@ -13,7 +13,7 @@ export function AppHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-sheet px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:static tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:static desktop:z-auto desktop:min-h-screen desktop:border-r desktop:border-b-0 desktop:bg-table desktop:px-4 desktop:py-8">
+    <header className="sticky top-0 z-30 border-b border-line bg-sheet px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:static tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:static desktop:z-auto desktop:min-h-screen desktop:border-r desktop:border-b-0 desktop:bg-menu desktop:px-4 desktop:py-8">
       <div className="flex items-center justify-between gap-3 tablet:block desktop:block">
         <Link href="/" className="flex items-baseline gap-2 desktop:block">
           <span className="text-lg font-bold tablet:text-2xl">Paya</span>

@@ -2,6 +2,8 @@
 
 :root {
   --table: #d5dae0;
+  --menu: #f0f2f5;
+  --stage: #f5f6f8;
   --sheet: #ffffff;
   --wash: #e7eaee;
   --ink: #1b1e23;
@@ -24,6 +26,8 @@
 
 @theme inline {
   --color-table: var(--table);
+  --color-menu: var(--menu);
+  --color-stage: var(--stage);
   --color-sheet: var(--sheet);
   --color-wash: var(--wash);
   --color-ink: var(--ink);
@@ -114,4 +118,12 @@ html[data-device="desktop"] nav[aria-label="주요"] a {
 html[data-device="desktop"] nav[aria-label="주요"] a[aria-current="page"] {
   border-left-color: var(--ink);
   color: var(--ink);
+}
+
+html[data-device="desktop"] .desktop\:bg-menu {
+  background-color: var(--menu);
+}
+
+html[data-device="desktop"] .desktop\:bg-stage {
+  background-color: var(--stage);
 }
