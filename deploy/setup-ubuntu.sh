@@ -92,12 +92,12 @@ UNIT
 systemctl daemon-reload
 
 cat > /etc/caddy/Caddyfile <<'CADDY'
-http://payaworship.r-e.kr {
+payaworship.r-e.kr {
 	reverse_proxy 127.0.0.1:3000
 }
 
-:80 {
-	redir http://payaworship.r-e.kr{uri} permanent
+http://8.229.226.170 {
+	redir https://payaworship.r-e.kr{uri} permanent
 }
 CADDY
 systemctl enable caddy
