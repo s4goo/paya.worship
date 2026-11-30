@@ -27,12 +27,6 @@ function integer(value: SQLOutputValue | undefined) {
   return 0;
 }
 
-function integerOrNull(value: SQLOutputValue | undefined) {
-  if (typeof value === "number") return value;
-  if (typeof value === "bigint") return Number(value);
-  return null;
-}
-
 function jsonValue(value: SQLOutputValue | undefined) {
   if (typeof value !== "string" || value.length === 0) return [];
   try {
@@ -147,8 +141,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
         title,
         artist,
         original_key AS originalKey,
-        tempo,
-        time_signature AS timeSignature,
+        youtube_url AS youtubeUrl,
         memo,
         flow,
         created_at AS createdAt,
@@ -170,8 +163,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     title: text(row.title),
     artist: text(row.artist),
     originalKey: text(row.originalKey),
-    tempo: integerOrNull(row.tempo),
-    timeSignature: text(row.timeSignature) || "4/4",
+    youtubeUrl: text(row.youtubeUrl),
     memo: text(row.memo),
     flow: readParts(jsonValue(row.flow), sections.map(mapLegacy)),
     createdAt: integer(row.createdAt),
@@ -297,6 +289,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
         songs.title AS songTitle,
         songs.artist AS artist,
         songs.original_key AS originalKey,
+        songs.youtube_url AS youtubeUrl,
         songs.flow AS songFlow
       FROM setlist_items
       JOIN songs ON songs.id = setlist_items.song_id
@@ -344,6 +337,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
       songTitle: text(item.songTitle),
       artist: text(item.artist),
       originalKey: text(item.originalKey),
+      youtubeUrl: text(item.youtubeUrl),
       songFlow,
       sheets: sheetsBySong.get(text(item.songId)) ?? [],
     };

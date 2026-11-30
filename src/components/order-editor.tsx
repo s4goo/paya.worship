@@ -4,7 +4,6 @@ import { useState } from "react";
 import { closestCenter, DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Button } from "@/components/button";
 import { createPart, partLabel, type Part } from "@/lib/parts";
 import { SECTION_TYPES, type SectionType } from "@/lib/sections";
 
@@ -57,44 +56,33 @@ export function OrderEditor({ flow, onChange }: { flow: Part[]; onChange: (flow:
     onChange(arrayMove(flow, oldIndex, newIndex));
   }
 
+  const box = "inline-flex min-h-11 items-center border border-line bg-sheet text-sm hover:bg-wash";
+
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-          <span className="text-sm font-semibold">절</span>
-          <select className="field" aria-label="절 번호" value={verse} onChange={(event) => setVerse(Number(event.target.value))}>
-            {[1, 2, 3, 4].map((number) => (
-              <option key={number} value={number}>
-                {number}절
-              </option>
-            ))}
-          </select>
-          <Button type="button" onClick={() => add("verse", verse)}>
-            넣기
-          </Button>
-        </div>
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
-          <span className="text-sm font-semibold">코러스</span>
-          <select className="field" aria-label="코러스 번호" value={chorus} onChange={(event) => setChorus(Number(event.target.value))}>
-            {[1, 2, 3, 4].map((number) => (
-              <option key={number} value={number}>
-                코러스 {number}
-              </option>
-            ))}
-          </select>
-          <Button type="button" onClick={() => add("chorus", chorus)}>
-            넣기
-          </Button>
-        </div>
-      </div>
       <div className="flex flex-wrap gap-2">
+        <select className={box + " appearance-none px-3"} aria-label="절 번호" value={verse} onChange={(event) => setVerse(Number(event.target.value))}>
+          {[1, 2, 3, 4].map((number) => (
+            <option key={number} value={number}>
+              {number}절
+            </option>
+          ))}
+        </select>
+        <button type="button" className={box + " px-3"} onClick={() => add("verse", verse)}>
+          절 넣기
+        </button>
+        <select className={box + " appearance-none px-3"} aria-label="코러스 번호" value={chorus} onChange={(event) => setChorus(Number(event.target.value))}>
+          {[1, 2, 3, 4].map((number) => (
+            <option key={number} value={number}>
+              코러스 {number}
+            </option>
+          ))}
+        </select>
+        <button type="button" className={box + " px-3"} onClick={() => add("chorus", chorus)}>
+          코러스 넣기
+        </button>
         {QUICK_TYPES.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            onClick={() => add(section.id)}
-            className="min-h-11 border border-line bg-sheet px-3 text-sm hover:bg-wash"
-          >
+          <button key={section.id} type="button" onClick={() => add(section.id)} className={box + " px-3"}>
             {section.ko}
           </button>
         ))}

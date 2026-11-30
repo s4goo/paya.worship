@@ -7,9 +7,8 @@ import { isId } from "@/lib/ids";
 import { refreshApp } from "@/lib/refresh";
 import { invalidPartMessage } from "@/lib/parts";
 import { parseKey } from "@/lib/transpose";
+import { youtubeHref } from "@/lib/youtube";
 import type { ActionResult, SongDraft } from "@/lib/types";
-
-const TIME_SIGNATURE = /^\d{1,2}\/\d{1,2}$/;
 
 function changes(result: { changes: number | bigint }) {
   return Number(result.changes);
@@ -22,10 +21,7 @@ function validateDraft(draft: SongDraft) {
   if (title.length > 120) return "곡 제목은 120자 이하로 적어 주세요.";
   if (draft.artist.trim().length > 120) return "아티스트 이름은 120자 이하로 적어 주세요.";
   if (!parseKey(draft.originalKey)) return "원곡 키를 확인해 주세요.";
-  if (draft.tempo != null && (!Number.isInteger(draft.tempo) || draft.tempo < 1 || draft.tempo > 300)) {
-    return "템포는 1부터 300 사이로 적어 주세요.";
-  }
-  if (!TIME_SIGNATURE.test(draft.timeSignature.trim())) return "박자는 4/4처럼 적어 주세요.";
+  if (draft.youtubeUrl.trim() && !youtubeHref(draft.youtubeUrl)) return "유튜브 주소를 확인해 주세요.";
   if (draft.memo.length > 2000) return "메모는 2000자 이하로 적어 주세요.";
   return invalidPartMessage(draft.flow);
 }
@@ -45,8 +41,8 @@ export async function createSong(formData: FormData) {
     .prepare(
       `
       INSERT INTO songs (
-        id, title, artist, original_key, chart_key, tempo, time_signature, memo, flow, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', '', '[]', ?, ?)
+        id, title, artist, original_key, chart_key, tempo, time_signature, youtube_url, memo, flow, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, NULL, '4/4', '', '', '[]', ?, ?)
     `,
     )
     .run(id, title, artist, originalKey, originalKey, now, now);
@@ -65,7 +61,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
     db.prepare(
       `
       UPDATE songs
-      SET title = ?, artist = ?, original_key = ?, chart_key = ?, tempo = ?, time_signature = ?, memo = ?, flow = ?, updated_at = ?
+      SET title = ?, artist = ?, original_key = ?, chart_key = ?, youtube_url = ?, memo = ?, flow = ?, updated_at = ?
       WHERE id = ?
     `,
     ).run(
@@ -73,8 +69,7 @@ export async function saveSong(draft: SongDraft): Promise<ActionResult> {
       draft.artist.trim(),
       draft.originalKey,
       draft.originalKey,
-      draft.tempo,
-      draft.timeSignature.trim(),
+      youtubeHref(draft.youtubeUrl) ?? "",
       draft.memo.trim(),
       JSON.stringify(draft.flow),
       Date.now(),

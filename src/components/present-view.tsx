@@ -8,6 +8,7 @@ import { useSaveQueue } from "@/components/use-save-queue";
 import { formatServiceDate } from "@/lib/format";
 import { partLabel, type Part } from "@/lib/parts";
 import { stepKey } from "@/lib/transpose";
+import { youtubeHref } from "@/lib/youtube";
 import type { SetlistDetail, SetlistItem, Sheet } from "@/lib/types";
 
 type Step = {
@@ -159,6 +160,11 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                   {current.part ? partLabel(current.part) : "순서 없음"} {safeCursor + 1}/{sequence.length}
                 </p>
                 <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">{current.item.songTitle}</h2>
+                {youtubeHref(current.item.youtubeUrl) ? (
+                  <a className="mt-2 inline-flex min-h-11 items-center border border-line px-3 text-sm font-semibold hover:bg-wash" href={youtubeHref(current.item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
+                    유튜브 바로가기
+                  </a>
+                ) : null}
                 {current.item.notes ? <p className="mt-1 text-sm text-muted">{current.item.notes}</p> : null}
               </div>
               <KeyStepper

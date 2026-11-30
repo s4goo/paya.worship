@@ -19,6 +19,7 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PageHeader } from "@/components/page-header";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { samePartOrder } from "@/lib/parts";
+import { youtubeHref } from "@/lib/youtube";
 import { SERVICE_LABELS } from "@/lib/sections";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
 
@@ -205,6 +206,11 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                     </Link>
                   </h2>
                   {item.artist ? <p className="text-sm text-muted">{item.artist}</p> : null}
+                  {youtubeHref(item.youtubeUrl) ? (
+                    <a className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline" href={youtubeHref(item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
+                      유튜브 바로가기
+                    </a>
+                  ) : null}
                 </div>
               </div>
               <KeyStepper

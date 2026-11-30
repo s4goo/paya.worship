@@ -19,8 +19,7 @@ export type SongDetail = {
   title: string;
   artist: string;
   originalKey: string;
-  tempo: number | null;
-  timeSignature: string;
+  youtubeUrl: string;
   memo: string;
   flow: Part[];
   createdAt: number;
@@ -33,8 +32,7 @@ export type SongDraft = {
   title: string;
   artist: string;
   originalKey: string;
-  tempo: number | null;
-  timeSignature: string;
+  youtubeUrl: string;
   memo: string;
   flow: Part[];
 };
@@ -66,6 +64,7 @@ export type SetlistItem = {
   songTitle: string;
   artist: string;
   originalKey: string;
+  youtubeUrl: string;
   songFlow: Part[];
   sheets: Sheet[];
 };

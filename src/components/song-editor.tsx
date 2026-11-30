@@ -9,6 +9,7 @@ import { OrderEditor } from "@/components/order-editor";
 import { SheetPanel } from "@/components/sheet-panel";
 import type { Part } from "@/lib/parts";
 import type { SongDetail, SongDraft } from "@/lib/types";
+import { youtubeHref } from "@/lib/youtube";
 
 function toDraft(song: SongDetail): SongDraft {
   return {
@@ -16,8 +17,7 @@ function toDraft(song: SongDetail): SongDraft {
     title: song.title,
     artist: song.artist,
     originalKey: song.originalKey,
-    tempo: song.tempo,
-    timeSignature: song.timeSignature,
+    youtubeUrl: song.youtubeUrl,
     memo: song.memo,
     flow: song.flow,
   };
@@ -78,27 +78,33 @@ export function SongEditor({ song }: { song: SongDetail }) {
           <span className="mb-1 block text-sm text-muted">아티스트</span>
           <input className="field" value={draft.artist} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
         </label>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end">
           <label className="block">
             <span className="mb-1 block text-sm text-muted">원곡 키</span>
             <KeyField value={draft.originalKey} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-sm text-muted">템포</span>
+          <label className="block min-w-0">
+            <span className="mb-1 block text-sm text-muted">유튜브</span>
             <input
               className="field"
-              inputMode="numeric"
-              value={draft.tempo ?? ""}
-              onChange={(event) => {
-                const value = event.target.value.trim();
-                setDraft({ ...draft, tempo: value === "" ? null : Number(value) });
-              }}
+              inputMode="url"
+              placeholder="https://youtu.be/..."
+              value={draft.youtubeUrl}
+              onChange={(event) => setDraft({ ...draft, youtubeUrl: event.target.value })}
             />
           </label>
-          <label className="block">
-            <span className="mb-1 block text-sm text-muted">박자</span>
-            <input className="field" value={draft.timeSignature} onChange={(event) => setDraft({ ...draft, timeSignature: event.target.value })} />
-          </label>
+          {youtubeHref(draft.youtubeUrl) ? (
+            <a
+              className="inline-flex min-h-11 items-center justify-center border border-line bg-sheet px-3 text-sm font-semibold hover:bg-wash"
+              href={youtubeHref(draft.youtubeUrl) ?? undefined}
+              target="_blank"
+              rel="noreferrer"
+            >
+              바로가기
+            </a>
+          ) : (
+            <span className="inline-flex min-h-11 items-center px-3 text-sm text-muted">바로가기</span>
+          )}
         </div>
         <label className="block">
           <span className="mb-1 block text-sm text-muted">메모</span>

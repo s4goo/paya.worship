@@ -110,6 +110,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     songTitle: song.title,
     artist: song.artist,
     originalKey: song.originalKey,
+    youtubeUrl: song.youtubeUrl,
     songFlow: song.flow,
     sheets: song.sheets,
   };

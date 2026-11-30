@@ -85,6 +85,10 @@ export function getDb() {
     seedIfNeeded(db);
     globalForDb.payaDb = db;
   }
+  const songColumns = globalForDb.payaDb.prepare("PRAGMA table_info(songs)").all() as { name: string }[];
+  if (!songColumns.some((column) => column.name === "youtube_url")) {
+    globalForDb.payaDb.exec("ALTER TABLE songs ADD COLUMN youtube_url TEXT NOT NULL DEFAULT ''");
+  }
   return globalForDb.payaDb;
 }
 
