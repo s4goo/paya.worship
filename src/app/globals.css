@@ -12,6 +12,16 @@
   color-scheme: light;
 }
 
+@custom-variant phone (html[data-device="phone"] &);
+@custom-variant tablet (html[data-device="tablet"] &);
+@custom-variant desktop (html[data-device="desktop"] &);
+@custom-variant wide {
+  html[data-device="tablet"] &,
+  html[data-device="desktop"] & {
+    @slot;
+  }
+}
+
 @theme inline {
   --color-table: var(--table);
   --color-sheet: var(--sheet);
@@ -59,4 +69,49 @@ textarea.field {
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+.device-phone,
+.device-tablet,
+.device-desktop {
+  display: none;
+}
+
+html[data-device="phone"] .device-phone,
+html[data-device="tablet"] .device-tablet,
+html[data-device="desktop"] .device-desktop {
+  display: block;
+}
+
+html[data-device="phone"] nav[aria-label="주요"] a {
+  border-bottom: 2px solid transparent;
+}
+
+html[data-device="phone"] nav[aria-label="주요"] a[aria-current="page"] {
+  border-bottom-color: var(--ink);
+  color: var(--ink);
+}
+
+html[data-device="tablet"] nav[aria-label="주요"] a {
+  justify-content: center;
+  min-height: 3rem;
+  border: 1px solid var(--line);
+  background: var(--sheet);
+}
+
+html[data-device="tablet"] nav[aria-label="주요"] a[aria-current="page"] {
+  border-color: var(--ink);
+  background: var(--wash);
+  color: var(--ink);
+}
+
+html[data-device="desktop"] nav[aria-label="주요"] a {
+  justify-content: flex-start;
+  border-left: 2px solid transparent;
+  background: transparent;
+}
+
+html[data-device="desktop"] nav[aria-label="주요"] a[aria-current="page"] {
+  border-left-color: var(--ink);
+  color: var(--ink);
 }

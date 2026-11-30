@@ -33,7 +33,7 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
       <h2 className="text-lg font-semibold">악보</h2>
       <p className="mt-1 text-sm text-muted">악보 이미지를 올리면 이 곡에 붙어 있습니다.</p>
 
-      <form onSubmit={onUpload} className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_10rem_auto] md:items-end">
+      <form onSubmit={onUpload} className="mt-4 grid gap-3 desktop:grid-cols-[minmax(0,1fr)_10rem_auto] desktop:items-end">
         <input type="hidden" name="songId" value={songId} />
         <label className="block text-sm">
           <span className="mb-1 block text-muted">이미지</span>
@@ -55,7 +55,7 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
             ))}
           </select>
         </label>
-        <Button type="submit" disabled={pending} className="w-full md:w-auto">
+        <Button type="submit" disabled={pending} className="w-full desktop:w-auto">
           {pending ? "올리는 중" : "올리기"}
         </Button>
       </form>
@@ -122,7 +122,7 @@ export function SheetPanel({ songId, sheets }: { songId: string; sheets: Sheet[]
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={`/api/sheets/${sheet.id}`} alt={sheet.originalName} className="max-h-[40rem] w-full object-contain" />
                   ) : (
-                    <iframe title={sheet.originalName} src={`/api/sheets/${sheet.id}`} className="h-80 w-full md:h-[36rem]" />
+                    <iframe title={sheet.originalName} src={`/api/sheets/${sheet.id}`} className="h-80 w-full desktop:h-[36rem]" />
                   )}
                 </div>
               ) : null}

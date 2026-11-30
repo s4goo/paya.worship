@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
+import { DEVICE_BOOT_SCRIPT } from "@/lib/device";
 import "./globals.css";
 
 const plex = IBM_Plex_Sans_KR({
@@ -26,7 +27,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${plex.variable} h-full antialiased`}>
+    <html lang="ko" data-device="desktop" suppressHydrationWarning className={`${plex.variable} h-full antialiased`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: DEVICE_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

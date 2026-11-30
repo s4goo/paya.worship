@@ -127,12 +127,12 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
-      <header className="flex flex-col gap-2 border-b border-line px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 sm:px-8 md:flex-row md:items-end md:justify-between">
+      <header className="flex flex-col gap-2 border-b border-line px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 wide:flex-row wide:items-end wide:justify-between wide:px-8">
         <div className="min-w-0">
           <Link href={`/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold">
             편집으로 돌아가기
           </Link>
-          <h1 className="text-xl font-semibold sm:text-2xl">{setlist.title}</h1>
+          <h1 className="text-xl font-semibold wide:text-2xl">{setlist.title}</h1>
           <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
@@ -149,8 +149,8 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           </div>
         </div>
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-          <aside className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 md:w-56 md:flex-col md:overflow-y-auto md:border-r md:border-b-0 md:px-0 lg:w-64">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col wide:flex-row">
+          <aside className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 wide:w-56 wide:flex-col wide:overflow-y-auto wide:border-r wide:border-b-0 wide:px-0 desktop:w-64">
             {items.map((item, index) => {
               const active = item.id === current.item.id;
               return (
@@ -161,7 +161,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                     const next = sequence.findIndex((step) => step.item.id === item.id);
                     if (next >= 0) setCursor(next);
                   }}
-                  className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left md:border-b-0 md:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
+                  className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left wide:border-b-0 wide:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >
                   <span className="block text-xs text-muted">
                     {index + 1}
@@ -172,13 +172,13 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
               );
             })}
           </aside>
-          <section className="flex min-w-0 flex-1 flex-col px-4 py-5 sm:px-8">
-            <div className="mb-6 flex flex-col gap-4 md:flex-row md:flex-wrap md:items-end md:justify-between">
+          <section className="flex min-w-0 flex-1 flex-col px-4 py-5 wide:px-8">
+            <div className="mb-6 flex flex-col gap-4 wide:flex-row wide:flex-wrap wide:items-end wide:justify-between">
               <div className="min-w-0">
                 <p className="text-sm font-semibold">
                   {current.part ? partLabel(current.part) : "순서 없음"} {safeCursor + 1}/{sequence.length}
                 </p>
-                <h2 className="mt-1 text-2xl font-semibold sm:text-3xl">{current.item.songTitle}</h2>
+                <h2 className="mt-1 text-2xl font-semibold wide:text-3xl">{current.item.songTitle}</h2>
                 {youtubeHref(current.item.youtubeUrl) ? (
                   <a className="mt-2 inline-flex min-h-11 items-center border border-line px-3 text-sm font-semibold hover:bg-wash" href={youtubeHref(current.item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
                     유튜브 바로가기
@@ -195,7 +195,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
             <SheetStage key={current.item.id} sheets={current.item.sheets} />
             {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-between">
+              <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button
                   type="button"
                   className="min-h-12 border border-line bg-sheet px-4 font-semibold hover:bg-wash disabled:opacity-30"
@@ -206,7 +206,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 </button>
                 <button
                   type="button"
-                  className="min-h-12 bg-ink px-4 font-semibold text-white hover:bg-black disabled:opacity-30 sm:min-w-28"
+                  className="min-h-12 bg-ink px-4 font-semibold text-white hover:bg-black disabled:opacity-30 wide:min-w-28"
                   onClick={() => setCursor((value) => Math.min(value + 1, sequence.length - 1))}
                   disabled={safeCursor >= sequence.length - 1}
                 >

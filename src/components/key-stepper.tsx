@@ -33,7 +33,7 @@ export function KeyStepper({
       </div>
       <select
         aria-label="키 직접 선택"
-        className="h-12 min-w-28 flex-1 border border-line bg-sheet px-2 text-sm sm:flex-none"
+        className="h-12 min-w-28 flex-1 border border-line bg-sheet px-2 text-sm wide:flex-none"
         value={known.has(value) ? value : ""}
         onChange={(event) => onChange(event.target.value)}
       >

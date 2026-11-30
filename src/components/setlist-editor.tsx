@@ -142,8 +142,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
         <p className="text-sm text-muted">유튜브 링크가 없는 {missingVideos}곡은 재생목록에서 빠집니다.</p>
       ) : null}
 
-      <section className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
+      <section className="grid gap-4 border-t border-line pt-5 wide:grid-cols-2">
+        <label className="block wide:col-span-2">
           <span className="mb-1 block text-sm text-muted">제목</span>
           <input
             className="field"
@@ -180,7 +180,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             ))}
           </datalist>
         </label>
-        <label className="block sm:col-span-2">
+        <label className="block wide:col-span-2">
           <span className="mb-1 block text-sm text-muted">메모</span>
           <textarea
             className="field min-h-24"
@@ -202,8 +202,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             해 주세요.
           </p>
         ) : (
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select className="field w-full sm:max-w-md" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
+          <div className="mt-3 flex flex-col gap-2 wide:flex-row wide:items-center">
+            <select className="field w-full wide:max-w-md" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
               {songs.map((song) => (
                 <option key={song.id} value={song.id}>
                   {song.title}, {song.originalKey}
@@ -219,7 +219,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   return result;
                 });
               }}
-              className="w-full sm:w-auto"
+              className="w-full wide:w-auto"
             >
               콘티에 추가
             </Button>

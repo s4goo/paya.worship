@@ -72,7 +72,7 @@ export function SongEditor({ song }: { song: SongDetail }) {
           <span className="mb-1 block text-sm text-muted">아티스트</span>
           <input className="field" value={draft.artist} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
         </label>
-        <div className="grid gap-4 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end">
+        <div className="grid gap-4 wide:grid-cols-[12rem_minmax(0,1fr)_auto] wide:items-end">
           <label className="block">
             <span className="mb-1 block text-sm text-muted">원곡 키</span>
             <KeyField value={draft.originalKey} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
@@ -108,11 +108,11 @@ export function SongEditor({ song }: { song: SongDetail }) {
 
       <SheetPanel songId={song.id} sheets={song.sheets} />
 
-      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mx-6 sm:px-6 lg:-mx-8 lg:flex-row lg:items-center lg:justify-between lg:px-8">
+      <div className="sticky bottom-0 z-20 -mx-4 flex flex-col gap-3 border-t border-line bg-sheet px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] wide:-mx-8 wide:flex-row wide:items-center wide:justify-between wide:px-8">
         <p className={`text-sm ${message ? "text-danger" : "text-muted"}`}>
           {message ?? (dirty ? "아직 저장하지 않은 수정이 있습니다." : "곡 정보가 저장되어 있습니다. 악보는 올리면 바로 저장됩니다.")}
         </p>
-        <div className="grid grid-cols-2 gap-2 lg:flex">
+        <div className="grid grid-cols-2 gap-2 wide:flex">
           <Button tone="danger" onClick={remove}>
             곡 삭제
           </Button>
