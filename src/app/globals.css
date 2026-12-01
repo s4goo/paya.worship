@@ -128,3 +128,63 @@ html[data-device="desktop"] .desktop\:bg-menu {
 html[data-device="desktop"] .desktop\:bg-stage {
   background-color: var(--stage);
 }
+
+.desk-shell {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  flex-direction: column;
+  background: var(--sheet);
+}
+
+.desk-nav {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 240ms ease, opacity 180ms ease;
+}
+
+.desk-nav > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.desk-shell.is-open .desk-nav {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.desk-brand {
+  transition: opacity 180ms ease;
+}
+
+html[data-device="desktop"] .desk-shell {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  transition: grid-template-columns 240ms ease;
+}
+
+html[data-device="desktop"] .desk-shell.is-open {
+  grid-template-columns: 13rem minmax(0, 1fr);
+}
+
+html[data-device="desktop"] .desk-nav {
+  display: block;
+  opacity: 1;
+}
+
+html[data-device="desktop"] .desk-shell:not(.is-open) .desk-brand,
+html[data-device="desktop"] .desk-shell:not(.is-open) .desk-nav {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-shell,
+  .desk-nav,
+  .desk-brand {
+    transition: none;
+  }
+}
+
+/* desk menu collapse */
