@@ -112,12 +112,15 @@ html[data-device="tablet"] nav[aria-label="주요"] a[aria-current="page"] {
 
 html[data-device="desktop"] nav[aria-label="주요"] a {
   justify-content: flex-start;
-  border-left: 2px solid transparent;
+  padding-left: 1rem;
+  padding-right: 1rem;
+  border-left: 0;
   background: transparent;
+  box-shadow: inset 3px 0 0 transparent;
 }
 
 html[data-device="desktop"] nav[aria-label="주요"] a[aria-current="page"] {
-  border-left-color: var(--ink);
+  box-shadow: inset 3px 0 0 var(--ink);
   color: var(--ink);
 }
 
@@ -163,9 +166,8 @@ html[data-device="desktop"] .desktop\:bg-stage {
 .menu-toggle-icon::after {
   display: block;
   width: 1.125rem;
-  height: 2px;
+  height: 1.5px;
   background: var(--ink);
-  transition: transform 200ms ease, opacity 200ms ease;
 }
 
 .menu-toggle-icon {
@@ -187,27 +189,13 @@ html[data-device="desktop"] .desktop\:bg-stage {
   top: 6px;
 }
 
-.menu-toggle[aria-expanded="true"] .menu-toggle-icon {
-  background: transparent;
-}
-
-.menu-toggle[aria-expanded="true"] .menu-toggle-icon::before {
-  top: 0;
-  transform: rotate(45deg);
-}
-
-.menu-toggle[aria-expanded="true"] .menu-toggle-icon::after {
-  top: 0;
-  transform: rotate(-45deg);
-}
-
 .menu-toggle:hover {
   background: var(--wash);
 }
 
 html[data-device="desktop"] .desk-shell {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr);
+  grid-template-columns: 0 minmax(0, 1fr);
   transition: grid-template-columns 240ms ease;
 }
 
