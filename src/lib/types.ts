@@ -46,7 +46,6 @@ export type SongSummary = {
   artist: string;
   originalKey: string;
   partCount: number;
-  sheetCount: number;
   updatedAt: number;
   fixed: boolean;
   categories: Record<string, string>;

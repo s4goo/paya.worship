@@ -103,8 +103,7 @@ export async function listSongs(): Promise<SongSummary[]> {
         flow,
         updated_at AS updatedAt,
         catalog_slug AS catalogSlug,
-        categories,
-        (SELECT COUNT(*) FROM sheets WHERE song_id = songs.id) AS sheetCount
+        categories
       FROM songs
       ORDER BY title COLLATE NOCASE, title
     `,
@@ -117,7 +116,6 @@ export async function listSongs(): Promise<SongSummary[]> {
     artist: text(row.artist),
     originalKey: text(row.originalKey),
     partCount: readParts(jsonValue(row.flow)).length,
-    sheetCount: integer(row.sheetCount),
     updatedAt: integer(row.updatedAt),
     fixed: text(row.catalogSlug).length > 0,
     categories: categoriesOf(row.categories),
