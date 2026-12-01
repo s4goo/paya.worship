@@ -1,18 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { setItemKey } from "@/actions/setlists";
-import { KeyStepper } from "@/components/key-stepper";
 import { ScoreView } from "@/components/score-view";
-import { SheetKeyBar } from "@/components/sheet-key-bar";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
-import { useSaveQueue } from "@/components/use-save-queue";
 import { formatServiceDate } from "@/lib/format";
 import { partLabel, type Part } from "@/lib/parts";
-import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
-import { stepKey } from "@/lib/transpose";
-import { youtubeHref } from "@/lib/youtube";
+import { defaultSheetKey, sheetsForKey } from "@/lib/sheet-keys";
 import type { SetlistDetail, Sheet } from "@/lib/types";
 
 function PartOrder({ flow }: { flow: Part[] }) {
@@ -24,7 +18,7 @@ function PartOrder({ flow }: { flow: Part[] }) {
   const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border px-3 text-sm font-semibold";
 
   return (
-    <section aria-label="곡 순서" className="mb-4">
+    <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
       <ol role="list" className="flex flex-wrap gap-2">
         {flow.map((part) => {
           const label = partLabel(part);
@@ -63,30 +57,17 @@ function PartOrder({ flow }: { flow: Part[] }) {
 }
 
 function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; preferredKey: string; fallbackKey: string }) {
-  const keys = sheetKeyOptions(sheets);
-  const [overrideKey, setOverrideKey] = useState<string | null>(null);
-  const [overrideFor, setOverrideFor] = useState(preferredKey);
   const [pageId, setPageId] = useState<string | null>(null);
-  const [pageFor, setPageFor] = useState("");
-  const manual = overrideFor === preferredKey && overrideKey !== null;
-  const activeKey = manual ? overrideKey : defaultSheetKey(sheets, preferredKey, fallbackKey);
+  const activeKey = defaultSheetKey(sheets, preferredKey, fallbackKey);
   const pages = sheetsForKey(sheets, activeKey);
-  const sheet = pages.find((item) => item.id === (pageFor === activeKey ? pageId : null)) ?? pages[0];
+  const sheet = pages.find((item) => item.id === pageId) ?? pages[0];
   if (!sheet) {
     return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 이미지를 올려 주세요.</p>;
   }
   const image = sheet.mime.startsWith("image/");
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <SheetKeyBar
-        keys={keys}
-        selected={activeKey}
-        onSelect={(key) => {
-          setOverrideFor(preferredKey);
-          setOverrideKey(key);
-        }}
-      />
-      {!manual && preferredKey && activeKey && activeKey !== preferredKey ? (
+      {preferredKey && activeKey && activeKey !== preferredKey ? (
         <p className="text-sm text-muted">
           {preferredKey} 악보가 없어 {activeKey} 악보를 보여 줍니다.
         </p>
@@ -97,10 +78,7 @@ function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; pr
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                setPageFor(activeKey);
-                setPageId(item.id);
-              }}
+              onClick={() => setPageId(item.id)}
               className={`min-h-11 shrink-0 border px-3 text-sm font-semibold ${item.id === sheet.id ? "border-ink bg-wash" : "border-line"}`}
             >
               {item.label || item.originalName}
@@ -123,42 +101,7 @@ function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; pr
 
 export function PresentView({ setlist }: { setlist: SetlistDetail }) {
   useRefreshOnShow();
-  const { enqueue, error } = useSaveQueue();
-  const itemsRef = useRef(setlist.items);
-  const [items, setItems] = useState(setlist.items);
-
-  useEffect(() => {
-    setItems((current) => {
-      const byId = new Map(setlist.items.map((item) => [item.id, item]));
-      let changed = false;
-      const next = current.map((item) => {
-        const fresh = byId.get(item.id);
-        if (!fresh) return item;
-        if (
-          fresh.youtubeUrl === item.youtubeUrl &&
-          fresh.originalKey === item.originalKey &&
-          fresh.hasScore === item.hasScore &&
-          JSON.stringify(fresh.flow) === JSON.stringify(item.flow) &&
-          JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets)
-        ) {
-          return item;
-        }
-        changed = true;
-        return {
-          ...item,
-          youtubeUrl: fresh.youtubeUrl,
-          sheets: fresh.sheets,
-          songTitle: fresh.songTitle,
-          originalKey: fresh.originalKey,
-          hasScore: fresh.hasScore,
-          flow: fresh.flow,
-        };
-      });
-      if (!changed) return current;
-      itemsRef.current = next;
-      return next;
-    });
-  }, [setlist]);
+  const { items } = setlist;
   const [selectedIndex, setSelectedIndex] = useState(0);
   const lastSongIndex = Math.max(items.length - 1, 0);
   const songIndex = Math.min(selectedIndex, lastSongIndex);
@@ -168,15 +111,6 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
     setSelectedIndex((index) => Math.min(Math.max(Math.min(index, lastSongIndex) + direction, 0), lastSongIndex));
   }, [lastSongIndex]);
 
-  const changeKey = useCallback(
-    (itemId: string, key: string) => {
-      const next = itemsRef.current.map((item) => (item.id === itemId ? { ...item, performanceKey: key } : item));
-      itemsRef.current = next;
-      setItems(next);
-      enqueue(() => setItemKey(itemId, key));
-    },
-    [enqueue],
-  );
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
@@ -184,15 +118,11 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
-      } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && current) {
-        event.preventDefault();
-        const delta = event.key === "ArrowUp" ? 1 : -1;
-        changeKey(current.id, stepKey(current.performanceKey, delta));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changeKey, current, moveSong]);
+  }, [moveSong]);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
@@ -205,7 +135,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
-        <p className="text-sm text-muted">방향키 좌우로 곡 이동, 위아래로 키 변경</p>
+        <p className="text-sm text-muted">좌우 방향키로 곡 이동</p>
       </header>
 
       {!current ? (
@@ -240,23 +170,13 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
             })}
           </aside>
           <section className="flex min-w-0 flex-1 flex-col px-4 py-5 wide:px-8">
-            <div className="mb-4 flex flex-col gap-4 wide:flex-row wide:flex-wrap wide:items-end wide:justify-between">
-              <div className="min-w-0">
-                <h2 className="text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
-                {youtubeHref(current.youtubeUrl) ? (
-                  <a className="mt-2 inline-flex min-h-11 items-center border border-line px-3 text-sm font-semibold hover:bg-wash" href={youtubeHref(current.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
-                    유튜브 바로가기
-                  </a>
-                ) : null}
-                {current.notes ? <p className="mt-1 text-sm text-muted">{current.notes}</p> : null}
+            <div className="mb-4">
+              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                <h2 className="max-w-full shrink-0 pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
+                <PartOrder key={current.id} flow={current.flow} />
               </div>
-              <KeyStepper
-                value={current.performanceKey}
-                referenceKey={current.originalKey}
-                onChange={(key) => changeKey(current.id, key)}
-              />
+              {current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
             </div>
-            <PartOrder key={`parts-${current.id}`} flow={current.flow} />
             {current.hasScore ? (
               <ScoreView songId={current.songId} fromKey={current.originalKey} toKey={current.performanceKey} />
             ) : (
@@ -267,7 +187,6 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 fallbackKey={current.originalKey}
               />
             )}
-            {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button
