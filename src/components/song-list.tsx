@@ -55,7 +55,6 @@ export function SongList({ songs }: { songs: SongSummary[] }) {
               <span className="min-w-0">
                 <span className="block text-lg font-semibold">{song.title}</span>
                 <span className="mt-1 block text-sm text-muted">
-                  {song.fixed ? "고정 · " : ""}
                   {categoryLabels(song).length > 0 ? `${categoryLabels(song).join(" · ")} · ` : ""}
                   {song.artist || "아티스트 없음"}
                 </span>
