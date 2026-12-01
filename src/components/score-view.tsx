@@ -53,7 +53,7 @@ export function ScoreView({ songId, fromKey, toKey }: { songId: string; fromKey:
         autoResize: !followXmlBreaks,
         newSystemFromXML: followXmlBreaks,
       });
-      if (followXmlBreaks) osmd.EngravingRules.StretchLastSystemLine = false;
+      if (followXmlBreaks) osmd.EngravingRules.StretchLastSystemLine = true;
       display = osmd;
       osmd.TransposeCalculator = new TransposeCalculator();
       await osmd.load(xml);
