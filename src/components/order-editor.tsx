@@ -36,10 +36,10 @@ function SortablePart({ part, onSaveMemo, onRemove }: { part: Part; onSaveMemo: 
           type="button"
           className="min-h-12 min-w-11 border-r border-line px-3 text-sm hover:bg-wash"
           onClick={() => setDraft(draft === null ? part.memo : null)}
-          aria-label={`${label} 메모 수정`}
+          aria-label={`${label} 메모`}
           aria-expanded={draft !== null}
         >
-          수정
+          메모
         </button>
         <button type="button" className="min-h-12 min-w-11 px-3 text-sm text-muted hover:bg-wash" onClick={onRemove} aria-label={`${label} 빼기`}>
           빼기
