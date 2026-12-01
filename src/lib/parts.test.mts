@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isId } from "./ids.ts";
-import { createPart, invalidPartMessage, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, readParts } from "./parts.ts";
+import { createPart, groupConsecutiveParts, invalidPartMessage, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, readParts } from "./parts.ts";
 
 test("offers the requested parts in order and preserves unnumbered parts on reload", () => {
   const expected = ["Intro", "V", "V1", "V2", "V3", "V4", "C", "C1", "C2", "C3", "C4", "B", "B1", "B2", "Tag", "Outro"];
@@ -31,6 +31,18 @@ test("keeps notes associated with their own instance of a repeated part", () => 
   assert.equal(invalidPartMessage(reloaded), null);
   assert.ok(invalidPartMessage([{ ...first, memo: "a".repeat(PART_MEMO_LIMIT + 1) }]));
   assert.ok(invalidPartMessage([{ ...first, type: "bridge", number: 3 }]));
+});
+
+test("groups only consecutive matching parts and keeps all repeat positions", () => {
+  const chorus = createPart("chorus");
+  const chorusRepeat = { ...createPart("chorus"), memo: "두 번째만 조용히" };
+  const chorusOne = createPart("chorus", 1);
+  const chorusOneRepeat = createPart("chorus", 1);
+  const laterChorus = createPart("chorus");
+  const flow = [chorus, chorusRepeat, chorusOne, chorusOneRepeat, laterChorus];
+  assert.deepEqual(groupConsecutiveParts([]), []);
+  assert.deepEqual(groupConsecutiveParts(flow), [[chorus, chorusRepeat], [chorusOne, chorusOneRepeat], [laterChorus]]);
+  assert.deepEqual(groupConsecutiveParts(flow).flat(), flow);
 });
 
 test("adds parts when the browser lacks randomUUID on local HTTP", () => {

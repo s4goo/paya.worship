@@ -52,6 +52,19 @@ export function partLabel(part: Pick<Part, "type" | "number">) {
   return partOption(part.type, part.number)?.label ?? sectionMeta(part.type).ko;
 }
 
+export function groupConsecutiveParts(flow: readonly Part[]) {
+  const groups: [Part, ...Part[]][] = [];
+  for (const part of flow) {
+    const group = groups.at(-1);
+    if (group && group[0].type === part.type && group[0].number === part.number) {
+      group.push(part);
+    } else {
+      groups.push([part]);
+    }
+  }
+  return groups;
+}
+
 export function createPart(type: SectionType, number: number | null = null): Part {
   return { id: createId(), type, number: partNumber(type, number), memo: "" };
 }

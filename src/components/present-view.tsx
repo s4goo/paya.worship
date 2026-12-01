@@ -5,36 +5,42 @@ import Link from "next/link";
 import { ScoreView } from "@/components/score-view";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { formatServiceDate } from "@/lib/format";
-import { partLabel, type Part } from "@/lib/parts";
+import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
 import { defaultSheetKey, sheetsForKey } from "@/lib/sheet-keys";
 import type { SetlistDetail, Sheet } from "@/lib/types";
 
 function PartOrder({ flow }: { flow: Part[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const memoId = useId();
-  const openPart = flow.find((part) => part.id === openId && part.memo);
   if (flow.length === 0) return null;
 
+  const groups = groupConsecutiveParts(flow).map((parts) => {
+    const [first] = parts;
+    const count = parts.length;
+    const name = partLabel(first);
+    const notes = parts.flatMap((part, index) => part.memo ? [{ part, repeat: index + 1 }] : []);
+    return { id: first.id, label: count === 1 ? name : `${name}x${count}`, count, notes };
+  });
+  const openGroup = groups.find((group) => group.id === openId && group.notes.length > 0);
   const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border px-3 text-sm font-semibold";
 
   return (
     <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
       <ol role="list" className="flex flex-wrap gap-2">
-        {flow.map((part) => {
-          const label = partLabel(part);
-          const expanded = part.id === openPart?.id;
+        {groups.map(({ id, label, notes }) => {
+          const expanded = id === openGroup?.id;
           return (
-            <li key={part.id}>
-              {part.memo ? (
+            <li key={id}>
+              {notes.length > 0 ? (
                 <button
                   type="button"
                   className={`${badge} gap-2 ${expanded ? "border-ink bg-ink text-white" : "border-ink bg-wash hover:bg-sheet"}`}
                   aria-expanded={expanded}
                   aria-controls={memoId}
-                  onClick={() => setOpenId(expanded ? null : part.id)}
+                  onClick={() => setOpenId(expanded ? null : id)}
                 >
                   {label}
-                  <span className="text-xs">메모</span>
+                  <span className="text-xs whitespace-nowrap">{notes.length > 1 ? `메모 ${notes.length}개` : "메모"}</span>
                   <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
                 </button>
               ) : (
@@ -44,11 +50,18 @@ function PartOrder({ flow }: { flow: Part[] }) {
           );
         })}
       </ol>
-      <div id={memoId} hidden={!openPart} className="mt-2 border border-line bg-wash px-3 py-2 text-sm">
-        {openPart ? (
+      <div id={memoId} hidden={!openGroup} className="mt-2 border border-line bg-wash px-3 py-2 text-sm">
+        {openGroup ? (
           <>
-            <p className="font-semibold">{partLabel(openPart)} 메모</p>
-            <p className="mt-1 whitespace-pre-wrap">{openPart.memo}</p>
+            <p className="font-semibold">{openGroup.label} 메모</p>
+            <div className="mt-1 space-y-1.5">
+              {openGroup.notes.map(({ part, repeat }) => (
+                <div key={part.id} className="flex items-baseline gap-2">
+                  {openGroup.count > 1 ? <span className="shrink-0 font-semibold text-muted">{repeat}회차</span> : null}
+                  <p className="min-w-0 whitespace-pre-wrap">{part.memo}</p>
+                </div>
+              ))}
+            </div>
           </>
         ) : null}
       </div>
