@@ -189,8 +189,8 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           </div>
         </div>
       ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col wide:flex-row">
-          <aside className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 wide:w-56 wide:flex-col wide:overflow-y-auto wide:border-r wide:border-b-0 wide:px-0 desktop:w-64">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col desktop:flex-row">
+          <aside className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 tablet:px-8 desktop:w-64 desktop:flex-col desktop:overflow-y-auto desktop:border-r desktop:border-b-0 desktop:px-0">
             {items.map((item, index) => {
               const active = item.id === current.item.id;
               return (
@@ -201,7 +201,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                     const next = sequence.findIndex((step) => step.item.id === item.id);
                     if (next >= 0) setCursor(next);
                   }}
-                  className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left wide:border-b-0 wide:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
+                  className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left desktop:border-b-0 desktop:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >
                   <span className="block text-xs text-muted">
                     {index + 1}
