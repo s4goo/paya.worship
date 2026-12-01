@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
@@ -13,27 +13,53 @@ import { partLabel, type Part } from "@/lib/parts";
 import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
 import { stepKey } from "@/lib/transpose";
 import { youtubeHref } from "@/lib/youtube";
-import type { SetlistDetail, SetlistItem, Sheet } from "@/lib/types";
+import type { SetlistDetail, Sheet } from "@/lib/types";
 
-type Step = {
-  item: SetlistItem;
-  part: Part | null;
-  sectionNumber: number;
-  sectionCount: number;
-};
+function PartOrder({ flow }: { flow: Part[] }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const memoId = useId();
+  const openPart = flow.find((part) => part.id === openId && part.memo);
+  if (flow.length === 0) return null;
 
-function buildSequence(items: SetlistItem[]): Step[] {
-  return items.flatMap((item): Step[] => {
-    if (item.flow.length === 0) {
-      return [{ item, part: null, sectionNumber: 1, sectionCount: 1 }];
-    }
-    return item.flow.map((part, index) => ({
-      item,
-      part,
-      sectionNumber: index + 1,
-      sectionCount: item.flow.length,
-    }));
-  });
+  const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border px-3 text-sm font-semibold";
+
+  return (
+    <section aria-label="곡 순서" className="mb-4">
+      <ol role="list" className="flex flex-wrap gap-2">
+        {flow.map((part) => {
+          const label = partLabel(part);
+          const expanded = part.id === openPart?.id;
+          return (
+            <li key={part.id}>
+              {part.memo ? (
+                <button
+                  type="button"
+                  className={`${badge} gap-2 ${expanded ? "border-ink bg-ink text-white" : "border-ink bg-wash hover:bg-sheet"}`}
+                  aria-expanded={expanded}
+                  aria-controls={memoId}
+                  onClick={() => setOpenId(expanded ? null : part.id)}
+                >
+                  {label}
+                  <span className="text-xs">메모</span>
+                  <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                </button>
+              ) : (
+                <span className={`${badge} border-line`}>{label}</span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <div id={memoId} hidden={!openPart} className="mt-2 border border-line bg-wash px-3 py-2 text-sm">
+        {openPart ? (
+          <>
+            <p className="font-semibold">{partLabel(openPart)} 메모</p>
+            <p className="mt-1 whitespace-pre-wrap">{openPart.memo}</p>
+          </>
+        ) : null}
+      </div>
+    </section>
+  );
 }
 
 function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; preferredKey: string; fallbackKey: string }) {
@@ -133,10 +159,14 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
       return next;
     });
   }, [setlist]);
-  const [cursor, setCursor] = useState(0);
-  const sequence = useMemo(() => buildSequence(items), [items]);
-  const safeCursor = Math.min(cursor, Math.max(sequence.length - 1, 0));
-  const current = sequence[safeCursor] ?? null;
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const lastSongIndex = Math.max(items.length - 1, 0);
+  const songIndex = Math.min(selectedIndex, lastSongIndex);
+  const current = items[songIndex];
+
+  const moveSong = useCallback((direction: -1 | 1) => {
+    setSelectedIndex((index) => Math.min(Math.max(Math.min(index, lastSongIndex) + direction, 0), lastSongIndex));
+  }, [lastSongIndex]);
 
   const changeKey = useCallback(
     (itemId: string, key: string) => {
@@ -151,21 +181,18 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
       if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-      if (event.key === "ArrowRight") {
+      if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
-        setCursor((value) => Math.min(value + 1, Math.max(sequence.length - 1, 0)));
-      } else if (event.key === "ArrowLeft") {
-        event.preventDefault();
-        setCursor((value) => Math.max(value - 1, 0));
+        moveSong(event.key === "ArrowRight" ? 1 : -1);
       } else if ((event.key === "ArrowUp" || event.key === "ArrowDown") && current) {
         event.preventDefault();
         const delta = event.key === "ArrowUp" ? 1 : -1;
-        changeKey(current.item.id, stepKey(current.item.performanceKey, delta));
+        changeKey(current.id, stepKey(current.performanceKey, delta));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changeKey, current, sequence.length]);
+  }, [changeKey, current, moveSong]);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
@@ -178,10 +205,10 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
-        <p className="text-sm text-muted">방향키 좌우로 섹션, 위아래로 키</p>
+        <p className="text-sm text-muted">방향키 좌우로 곡 이동, 위아래로 키 변경</p>
       </header>
 
-      {items.length === 0 || !current ? (
+      {!current ? (
         <div className="flex flex-1 items-center justify-center px-6">
           <div className="text-center">
             <p>이 콘티에 곡이 없습니다.</p>
@@ -194,15 +221,13 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
         <div className="flex min-h-0 min-w-0 flex-1 flex-col desktop:flex-row">
           <aside className="flex gap-2 overflow-x-auto border-b border-line px-4 py-2 tablet:px-8 desktop:w-64 desktop:flex-col desktop:overflow-y-auto desktop:border-r desktop:border-b-0 desktop:px-0">
             {items.map((item, index) => {
-              const active = item.id === current.item.id;
+              const active = item.id === current.id;
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => {
-                    const next = sequence.findIndex((step) => step.item.id === item.id);
-                    if (next >= 0) setCursor(next);
-                  }}
+                  onClick={() => setSelectedIndex(index)}
+                  aria-current={active ? "true" : undefined}
                   className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left desktop:border-b-0 desktop:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >
                   <span className="block text-xs text-muted">
@@ -215,34 +240,31 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
             })}
           </aside>
           <section className="flex min-w-0 flex-1 flex-col px-4 py-5 wide:px-8">
-            <div className="mb-6 flex flex-col gap-4 wide:flex-row wide:flex-wrap wide:items-end wide:justify-between">
+            <div className="mb-4 flex flex-col gap-4 wide:flex-row wide:flex-wrap wide:items-end wide:justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-semibold">
-                  {current.part ? partLabel(current.part) : "순서 없음"} {safeCursor + 1}/{sequence.length}
-                </p>
-                <h2 className="mt-1 text-2xl font-semibold wide:text-3xl">{current.item.songTitle}</h2>
-                {youtubeHref(current.item.youtubeUrl) ? (
-                  <a className="mt-2 inline-flex min-h-11 items-center border border-line px-3 text-sm font-semibold hover:bg-wash" href={youtubeHref(current.item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
+                <h2 className="text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
+                {youtubeHref(current.youtubeUrl) ? (
+                  <a className="mt-2 inline-flex min-h-11 items-center border border-line px-3 text-sm font-semibold hover:bg-wash" href={youtubeHref(current.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
                     유튜브 바로가기
                   </a>
                 ) : null}
-                {current.item.notes ? <p className="mt-1 text-sm text-muted">{current.item.notes}</p> : null}
-                {current.part?.memo ? <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{current.part.memo}</p> : null}
+                {current.notes ? <p className="mt-1 text-sm text-muted">{current.notes}</p> : null}
               </div>
               <KeyStepper
-                value={current.item.performanceKey}
-                referenceKey={current.item.originalKey}
-                onChange={(key) => changeKey(current.item.id, key)}
+                value={current.performanceKey}
+                referenceKey={current.originalKey}
+                onChange={(key) => changeKey(current.id, key)}
               />
             </div>
-            {current.item.hasScore ? (
-              <ScoreView songId={current.item.songId} fromKey={current.item.originalKey} toKey={current.item.performanceKey} />
+            <PartOrder key={`parts-${current.id}`} flow={current.flow} />
+            {current.hasScore ? (
+              <ScoreView songId={current.songId} fromKey={current.originalKey} toKey={current.performanceKey} />
             ) : (
               <SheetStage
-                key={current.item.id}
-                sheets={current.item.sheets}
-                preferredKey={current.item.performanceKey}
-                fallbackKey={current.item.originalKey}
+                key={current.id}
+                sheets={current.sheets}
+                preferredKey={current.performanceKey}
+                fallbackKey={current.originalKey}
               />
             )}
             {error ? <p className="mt-4 text-sm text-danger">{error}</p> : null}
@@ -251,18 +273,18 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 <button
                   type="button"
                   className="min-h-12 border border-line bg-sheet px-4 font-semibold hover:bg-wash disabled:opacity-30"
-                  onClick={() => setCursor((value) => Math.max(value - 1, 0))}
-                  disabled={safeCursor === 0}
+                  onClick={() => moveSong(-1)}
+                  disabled={songIndex === 0}
                 >
-                  이전
+                  이전 곡
                 </button>
                 <button
                   type="button"
                   className="min-h-12 bg-ink px-4 font-semibold text-white hover:bg-black disabled:opacity-30 wide:min-w-28"
-                  onClick={() => setCursor((value) => Math.min(value + 1, sequence.length - 1))}
-                  disabled={safeCursor >= sequence.length - 1}
+                  onClick={() => moveSong(1)}
+                  disabled={songIndex >= lastSongIndex}
                 >
-                  다음
+                  다음 곡
                 </button>
               </div>
             </div>
