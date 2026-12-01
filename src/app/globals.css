@@ -209,7 +209,7 @@ html[data-device="desktop"] .desktop\:bg-stage {
   pointer-events: none;
 }
 
-html[data-device="desktop"] header {
+html[data-device="desktop"] header.app-menu {
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -254,4 +254,4 @@ html[data-device="desktop"] .desk-shell:not(.is-open) .desk-nav {
   }
 }
 
-/* desk menu collapse */
+/* desk menu */
