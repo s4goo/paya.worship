@@ -21,12 +21,13 @@ export function AppHeader({ open, onToggle }: { open: boolean; onToggle: () => v
         </Link>
         <button
           type="button"
-          className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border border-line bg-sheet px-3 text-sm font-semibold desktop:order-1"
+          className="menu-toggle inline-flex h-11 w-11 shrink-0 items-center justify-center desktop:order-1"
           aria-expanded={open}
           aria-controls="desk-nav"
+          aria-label={open ? "메뉴 접기" : "메뉴 열기"}
           onClick={onToggle}
         >
-          {open ? "접기" : "메뉴"}
+          <span className="menu-toggle-icon" aria-hidden="true" />
         </button>
       </div>
       <div id="desk-nav" className="desk-nav">

@@ -158,6 +158,53 @@ html[data-device="desktop"] .desktop\:bg-stage {
   transition: opacity 180ms ease;
 }
 
+.menu-toggle-icon,
+.menu-toggle-icon::before,
+.menu-toggle-icon::after {
+  display: block;
+  width: 1.125rem;
+  height: 2px;
+  background: var(--ink);
+  transition: transform 200ms ease, opacity 200ms ease;
+}
+
+.menu-toggle-icon {
+  position: relative;
+}
+
+.menu-toggle-icon::before,
+.menu-toggle-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+
+.menu-toggle-icon::before {
+  top: -6px;
+}
+
+.menu-toggle-icon::after {
+  top: 6px;
+}
+
+.menu-toggle[aria-expanded="true"] .menu-toggle-icon {
+  background: transparent;
+}
+
+.menu-toggle[aria-expanded="true"] .menu-toggle-icon::before {
+  top: 0;
+  transform: rotate(45deg);
+}
+
+.menu-toggle[aria-expanded="true"] .menu-toggle-icon::after {
+  top: 0;
+  transform: rotate(-45deg);
+}
+
+.menu-toggle:hover {
+  background: var(--wash);
+}
+
 html[data-device="desktop"] .desk-shell {
   display: grid;
   grid-template-columns: 4.5rem minmax(0, 1fr);
@@ -182,7 +229,10 @@ html[data-device="desktop"] .desk-shell:not(.is-open) .desk-nav {
 @media (prefers-reduced-motion: reduce) {
   .desk-shell,
   .desk-nav,
-  .desk-brand {
+  .desk-brand,
+  .menu-toggle-icon,
+  .menu-toggle-icon::before,
+  .menu-toggle-icon::after {
     transition: none;
   }
 }
