@@ -1,10 +1,11 @@
-import { isId } from "@/lib/ids";
-import { isSectionType, sectionMeta, type SectionType } from "@/lib/sections";
+import { createId, isId } from "./ids.ts";
+import { isSectionType, sectionMeta, type SectionType } from "./sections.ts";
 
 export type Part = {
   id: string;
   type: SectionType;
   number: number | null;
+  memo: string;
 };
 
 export type LegacySection = {
@@ -13,22 +14,46 @@ export type LegacySection = {
   label: string;
 };
 
-const NUMBERED = new Set<SectionType>(["verse", "chorus"]);
+export const PART_OPTIONS = [
+  { type: "intro", number: null, label: "Intro" },
+  { type: "verse", number: null, label: "V" },
+  { type: "verse", number: 1, label: "V1" },
+  { type: "verse", number: 2, label: "V2" },
+  { type: "verse", number: 3, label: "V3" },
+  { type: "verse", number: 4, label: "V4" },
+  { type: "chorus", number: null, label: "C" },
+  { type: "chorus", number: 1, label: "C1" },
+  { type: "chorus", number: 2, label: "C2" },
+  { type: "chorus", number: 3, label: "C3" },
+  { type: "chorus", number: 4, label: "C4" },
+  { type: "bridge", number: null, label: "B" },
+  { type: "bridge", number: 1, label: "B1" },
+  { type: "bridge", number: 2, label: "B2" },
+  { type: "tag", number: null, label: "Tag" },
+  { type: "outro", number: null, label: "Outro" },
+] as const satisfies readonly (Pick<Part, "type" | "number"> & { label: string })[];
 
-export function partNumber(type: SectionType, number: number | null) {
-  if (!NUMBERED.has(type)) return null;
-  if (number == null || !Number.isInteger(number) || number < 1 || number > 4) return 1;
-  return number;
+export const PART_MEMO_LIMIT = 500;
+
+function partOption(type: SectionType, number: number | null) {
+  return PART_OPTIONS.find((option) => option.type === type && option.number === number);
+}
+
+function defaultPartNumber(type: SectionType) {
+  return type === "verse" || type === "chorus" ? 1 : null;
+}
+
+function partNumber(type: SectionType, number: number | null) {
+  if (number === null || partOption(type, number)) return number;
+  return defaultPartNumber(type);
 }
 
 export function partLabel(part: Pick<Part, "type" | "number">) {
-  if (part.type === "verse") return `${partNumber(part.type, part.number)}절`;
-  if (part.type === "chorus") return `코러스 ${partNumber(part.type, part.number)}`;
-  return sectionMeta(part.type).ko;
+  return partOption(part.type, part.number)?.label ?? sectionMeta(part.type).ko;
 }
 
 export function createPart(type: SectionType, number: number | null = null): Part {
-  return { id: crypto.randomUUID(), type, number: partNumber(type, number) };
+  return { id: createId(), type, number: partNumber(type, number), memo: "" };
 }
 
 export function samePartOrder(left: Part[], right: Part[]) {
@@ -37,16 +62,16 @@ export function samePartOrder(left: Part[], right: Part[]) {
 }
 
 export function invalidPartMessage(parts: Part[]) {
+  if (!Array.isArray(parts)) return "순서를 다시 저장해 주세요.";
   if (parts.length > 200) return "순서가 너무 깁니다.";
   const ids = new Set<string>();
   for (const part of parts) {
-    if (!isId(part.id) || ids.has(part.id)) return "순서를 다시 저장해 주세요.";
+    if (!part || typeof part.id !== "string" || !isId(part.id) || ids.has(part.id)) return "순서를 다시 저장해 주세요.";
     ids.add(part.id);
     if (!isSectionType(part.type)) return "파트 종류를 확인해 주세요.";
-    if (NUMBERED.has(part.type) && partNumber(part.type, part.number) !== part.number) {
-      return "절과 코러스는 1부터 4까지 선택할 수 있습니다.";
-    }
-    if (!NUMBERED.has(part.type) && part.number != null) return "파트 정보를 확인해 주세요.";
+    if (partNumber(part.type, part.number) !== part.number) return "파트 번호를 확인해 주세요.";
+    if (typeof part.memo !== "string") return "순서 메모를 확인해 주세요.";
+    if (part.memo.length > PART_MEMO_LIMIT) return `순서 메모는 ${PART_MEMO_LIMIT}자 이하로 적어 주세요.`;
   }
   return null;
 }
@@ -64,7 +89,7 @@ function uniqueIds(parts: Part[]) {
       seen.add(part.id);
       return part;
     }
-    const next = { ...part, id: crypto.randomUUID() };
+    const next = { ...part, id: createId() };
     seen.add(next.id);
     return next;
   });
@@ -80,7 +105,8 @@ export function readParts(raw: unknown, legacy: LegacySection[] = []): Part[] {
       .map((id) => {
         const section = legacy.find((item) => item.id === id);
         const type = section && isSectionType(section.type) ? section.type : "custom";
-        return { id, type, number: partNumber(type, section ? numberFromLabel(section.label) : 1) };
+        const number = type === "verse" || type === "chorus" ? numberFromLabel(section?.label ?? "") : null;
+        return { id, type, number, memo: "" };
       });
     return uniqueIds(parts);
   }
@@ -88,10 +114,12 @@ export function readParts(raw: unknown, legacy: LegacySection[] = []): Part[] {
   const parts: Part[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const record = item as { id?: unknown; type?: unknown; number?: unknown };
+    const record = item as { id?: unknown; type?: unknown; number?: unknown; memo?: unknown };
     if (typeof record.id !== "string" || typeof record.type !== "string" || !isSectionType(record.type)) continue;
-    const number = typeof record.number === "number" ? record.number : null;
-    parts.push({ id: record.id, type: record.type, number: partNumber(record.type, number) });
+    const number =
+      record.number === null || typeof record.number === "number" ? record.number : defaultPartNumber(record.type);
+    const memo = typeof record.memo === "string" ? record.memo : "";
+    parts.push({ id: record.id, type: record.type, number: partNumber(record.type, number), memo });
   }
   return uniqueIds(parts);
 }

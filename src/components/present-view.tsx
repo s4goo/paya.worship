@@ -112,6 +112,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           fresh.youtubeUrl === item.youtubeUrl &&
           fresh.originalKey === item.originalKey &&
           fresh.hasScore === item.hasScore &&
+          JSON.stringify(fresh.flow) === JSON.stringify(item.flow) &&
           JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets)
         ) {
           return item;
@@ -124,6 +125,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           songTitle: fresh.songTitle,
           originalKey: fresh.originalKey,
           hasScore: fresh.hasScore,
+          flow: fresh.flow,
         };
       });
       if (!changed) return current;
@@ -225,6 +227,7 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                   </a>
                 ) : null}
                 {current.item.notes ? <p className="mt-1 text-sm text-muted">{current.item.notes}</p> : null}
+                {current.part?.memo ? <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{current.part.memo}</p> : null}
               </div>
               <KeyStepper
                 value={current.item.performanceKey}

@@ -1,12 +1,7 @@
 import "server-only";
 import type { DatabaseSync } from "node:sqlite";
 import { upcomingSunday } from "@/lib/format";
-import type { Part } from "@/lib/parts";
-import type { SectionType } from "@/lib/sections";
-
-function part(type: SectionType, number: number | null = null): Part {
-  return { id: crypto.randomUUID(), type, number };
-}
+import { createPart } from "@/lib/parts";
 
 export function seedIfNeeded(db: DatabaseSync) {
   const seeded = db.prepare("SELECT value FROM meta WHERE key = ?").get("seeded");
@@ -18,14 +13,20 @@ export function seedIfNeeded(db: DatabaseSync) {
   const setlistId = crypto.randomUUID();
   const serviceDate = upcomingSunday();
   const morningFlow = [
-    part("verse", 1),
-    part("chorus", 1),
-    part("verse", 2),
-    part("chorus", 1),
-    part("bridge"),
-    part("chorus", 1),
+    createPart("verse", 1),
+    createPart("chorus", 1),
+    createPart("verse", 2),
+    createPart("chorus", 1),
+    createPart("bridge"),
+    createPart("chorus", 1),
   ];
-  const walkFlow = [part("intro"), part("verse", 1), part("chorus", 1), part("verse", 1), part("chorus", 1)];
+  const walkFlow = [
+    createPart("intro"),
+    createPart("verse", 1),
+    createPart("chorus", 1),
+    createPart("verse", 1),
+    createPart("chorus", 1),
+  ];
 
   const insertSong = db.prepare(`
     INSERT INTO songs (

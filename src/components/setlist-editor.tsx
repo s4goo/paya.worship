@@ -280,7 +280,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             </div>
             <div className="mt-4">
               <h3 className="text-sm font-semibold">순서</h3>
-              <p className="mt-1 text-sm text-muted">절과 코러스를 고른 뒤 넣고, 손잡이를 끌어 이 예배의 순서를 바꿉니다.</p>
+              <p className="mt-1 text-sm text-muted">항목을 눌러 추가하고, 손잡이를 끌어 순서를 바꿉니다.</p>
               <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}
