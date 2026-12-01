@@ -201,6 +201,17 @@ html[data-device="desktop"] .desktop\:bg-stage {
   background: var(--wash);
 }
 
+.app-version {
+  position: fixed;
+  z-index: 20;
+  left: 1rem;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  color: #a3aab3;
+  font-size: 0.75rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
 html[data-device="desktop"] .desk-shell {
   display: grid;
   grid-template-columns: 0 minmax(0, 1fr);

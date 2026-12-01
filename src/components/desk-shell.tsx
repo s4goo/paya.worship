@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { AppHeader } from "@/components/app-header";
 
-export function DeskShell({ children }: { children: ReactNode }) {
+export function DeskShell({ version, children }: { version: string; children: ReactNode }) {
   const [open, setOpen] = useState(true);
 
   return (
@@ -22,6 +22,7 @@ export function DeskShell({ children }: { children: ReactNode }) {
         </button>
         {children}
       </main>
+      <p className="app-version">{version}</p>
     </div>
   );
 }
