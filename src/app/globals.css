@@ -202,14 +202,23 @@ html[data-device="desktop"] .desktop\:bg-stage {
 }
 
 .app-version {
-  position: fixed;
-  z-index: 20;
-  left: 1rem;
-  bottom: max(0.85rem, env(safe-area-inset-bottom));
-  color: #a3aab3;
-  font-size: 0.75rem;
+  margin: 0.25rem 0 0;
+  color: #b0b6be;
+  font-size: 10px;
   line-height: 1;
   pointer-events: none;
+}
+
+html[data-device="desktop"] header {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+html[data-device="desktop"] .app-version {
+  margin: auto 0 0;
+  padding-top: 0.35rem;
+  font-size: 10px;
 }
 
 html[data-device="desktop"] .desk-shell {

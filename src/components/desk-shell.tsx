@@ -8,7 +8,7 @@ export function DeskShell({ version, children }: { version: string; children: Re
 
   return (
     <div className={`desk-shell ${open ? "is-open" : ""}`}>
-      <AppHeader />
+      <AppHeader version={version} />
       <main className="min-w-0 bg-sheet px-4 py-5 tablet:px-8 tablet:py-8 desktop:min-h-screen desktop:bg-stage desktop:px-8 desktop:py-8">
         <button
           type="button"
@@ -22,7 +22,6 @@ export function DeskShell({ version, children }: { version: string; children: Re
         </button>
         {children}
       </main>
-      <p className="app-version">{version}</p>
     </div>
   );
 }
