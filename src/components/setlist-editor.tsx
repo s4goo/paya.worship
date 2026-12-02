@@ -25,6 +25,7 @@ import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { sheetLinkLabel, sortSheets } from "@/lib/sheet-keys";
+import { IMAGE_SHEET_KEY_LOCKED, sheetKind } from "@/lib/sheet-selection";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SETLIST_ASSIGNMENT_NAME_LIMIT, SETLIST_SESSION_ROLES, type SetlistAssignment } from "@/lib/setlist-assignments";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
@@ -299,6 +300,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               <KeyStepper
                 value={item.performanceKey}
                 referenceKey={item.originalKey}
+                disabledReason={item.sheets.some((sheet) => sheet.id === item.selectedSheetId && sheetKind(sheet.mime) === "image")
+                  ? IMAGE_SHEET_KEY_LOCKED : undefined}
                 onChange={(key) => {
                   commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, performanceKey: key } : entry)));
                   enqueue(() => setItemKey(item.id, key));

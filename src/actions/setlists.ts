@@ -11,7 +11,7 @@ import { invalidPartMessage, type Part } from "@/lib/parts";
 import { isSetlistAssignment, SETLIST_ASSIGNMENT_NAME_LIMIT, type SetlistAssignment } from "@/lib/setlist-assignments";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, SetlistItem, SetlistMeta } from "@/lib/types";
-import { defaultSheetId, sheetKind } from "@/lib/sheet-selection";
+import { defaultSheetId, IMAGE_SHEET_KEY_LOCKED, sheetKind } from "@/lib/sheet-selection";
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -99,6 +99,9 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
 
   const itemId = crypto.randomUUID();
   const selectedSheetId = defaultSheetId(song.sheets, song.originalKey);
+  const selectedSheet = song.sheets.find((sheet) => sheet.id === selectedSheetId);
+  const performanceKey = selectedSheet && sheetKind(selectedSheet.mime) === "image" && parseKey(selectedSheet.sheetKey)
+    ? selectedSheet.sheetKey : song.originalKey;
   const inserted = withTransaction((db) => {
     const setlist = db.prepare("SELECT id FROM setlists WHERE id = ?").get(setlistId);
     if (!setlist) return false;
@@ -110,7 +113,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
       INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, flow, notes, selected_sheet_id)
       VALUES (?, ?, ?, ?, ?, ?, '', ?)
     `,
-    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, "[]", selectedSheetId);
+    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, performanceKey, "[]", selectedSheetId);
     touch(db, setlistId);
     return true;
   });
@@ -121,7 +124,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     id: itemId,
     songId: song.id,
     sortOrder: 0,
-    performanceKey: song.originalKey,
+      performanceKey,
     selectedSheetId,
     flow: [],
     notes: "",
@@ -199,16 +202,20 @@ export async function setItemSheet(itemId: string, sheetId: string): Promise<Act
 
 export async function setItemKey(itemId: string, key: string): Promise<ActionResult> {
   if (!isId(itemId) || !parseKey(key)) return { ok: false, message: "키를 확인해 주세요." };
-  const saved = withTransaction((db) => {
-    const row = db.prepare("SELECT setlist_id AS setlistId FROM setlist_items WHERE id = ?").get(itemId) as
-      | Row
-      | undefined;
-    if (!row) return false;
+  const error = withTransaction((db) => {
+    const row = db.prepare(`
+      SELECT i.setlist_id AS setlistId, s.mime
+      FROM setlist_items i
+      LEFT JOIN sheets s ON s.id = i.selected_sheet_id AND s.song_id = i.song_id
+      WHERE i.id = ?
+    `).get(itemId) as Row | undefined;
+    if (!row) return "콘티에서 곡을 찾지 못했습니다.";
+    if (typeof row.mime === "string" && sheetKind(row.mime) === "image") return IMAGE_SHEET_KEY_LOCKED;
     db.prepare("UPDATE setlist_items SET performance_key = ? WHERE id = ?").run(key, itemId);
     touch(db, text(row.setlistId));
-    return true;
+    return null;
   });
-  if (!saved) return { ok: false, message: "콘티에서 곡을 찾지 못했습니다." };
+  if (error) return { ok: false, message: error };
   refreshApp();
   return { ok: true, data: null };
 }

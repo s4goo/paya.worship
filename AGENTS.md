@@ -27,7 +27,7 @@ sheets/곡-슬러그/Ab/1.jpg                이미지 악보 파일
 
 `song.json`의 `sheets`는 `{ "type": "image" | "interactive", "name": "악보 이름", "key": "Ab", "file": "파일 경로" }` 항목의 배열이다. 네 필드는 필수이고 key는 곡 원키가 아닌 파일의 기준 키다. 이미지 경로는 곡 폴더 기준이며 MusicXML은 곡 폴더 바로 아래에 둔다. 예전 키별 이미지 객체와 문자열 `score`도 읽는다. `score`는 `{ "name": "악보 이름", "key": "Ab", "file": "score.musicxml" }`도 된다. 자세한 예시는 README.md에 있다.
 
-이미지와 인터랙티브 악보 모두 `sheets` 테이블에 저장한다. 인터랙티브 MIME은 `application/vnd.recordare.musicxml+xml`이다. 업로드 시 종류·이름·키를 반드시 지정한다. `setlist_items.selected_sheet_id`에 콘티의 각 곡이 사용할 악보를 저장하며, 편집·연습·합주가 같은 선택을 사용한다. 이미지 선택 시 연주 키를 이미지 키에 맞추지만, 이후 키 변경에도 이미지 원본은 바뀌지 않는다. 선택한 고정 악보가 제거되면 다른 악보로 자동 대체하지 않고 재선택을 안내한다.
+이미지와 인터랙티브 악보 모두 `sheets` 테이블에 저장한다. 인터랙티브 MIME은 `application/vnd.recordare.musicxml+xml`이다. 업로드 시 종류·이름·키를 반드시 지정한다. `setlist_items.selected_sheet_id`에 콘티의 각 곡이 사용할 악보를 저장하며, 편집·연습·합주가 같은 선택을 사용한다. 이미지 선택 시 연주 키를 이미지 키에 맞추고 키 변경을 비활성화한다. 선택한 고정 악보가 제거되면 다른 악보로 자동 대체하지 않고 재선택을 안내한다.
 
 인터랙티브 악보는 `ScoreView`가 `/api/sheets/[sheetId]`의 XML을 OpenSheetMusicDisplay로 그리고, 악보 기준 키에서 연주 키까지의 반음 수를 `Sheet.Transpose`에 넣는다. `new-system`이 있으면 그 줄바꿈만 쓰고 화면 너비로 줄을 더 나누지 않는다. 그린 뒤 악보 전체를 화면 너비에 맞춰 축소한다. 그 표시가 없는 악보는 화면 너비로 줄을 나눈다. 패키지는 `opensheetmusicdisplay`(BSD-3-Clause)다.
 

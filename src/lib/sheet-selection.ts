@@ -1,6 +1,7 @@
 export type SheetKind = "image" | "interactive";
 
 export const MUSICXML_MIME = "application/vnd.recordare.musicxml+xml";
+export const IMAGE_SHEET_KEY_LOCKED = "이미지 악보에서는 키 변경 기능을 사용할 수 없습니다.";
 
 export function sheetKind(mime: string): SheetKind {
   return mime === MUSICXML_MIME ? "interactive" : "image";

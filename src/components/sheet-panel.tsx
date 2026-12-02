@@ -8,7 +8,7 @@ import { KeyField } from "@/components/key-field";
 import { KeyStepper } from "@/components/key-stepper";
 import { SelectedSheet } from "@/components/selected-sheet";
 import { SheetSelector } from "@/components/sheet-selector";
-import { defaultSheetId, sheetKind, type SheetKind } from "@/lib/sheet-selection";
+import { defaultSheetId, IMAGE_SHEET_KEY_LOCKED, sheetKind, type SheetKind } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
 export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
@@ -23,6 +23,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const selected = items.find((sheet) => sheet.id === selectedId);
+  const imageSheet = selected != null && sheetKind(selected.mime) === "image";
   if (previousSheets !== sheets) {
     setPreviousSheets(sheets);
     setItems(sheets);
@@ -147,13 +148,16 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
               </fieldset>
             </form>
           )}
-          {sheetKind(selected.mime) === "interactive" && (
-            <div className="space-y-2">
-              <KeyStepper value={previewKey} referenceKey={selected.sheetKey} onChange={setPreviewKey} />
-              <p className="text-sm text-muted">미리보기 키</p>
-            </div>
-          )}
-          <SelectedSheet sheet={selected} performanceKey={previewKey} />
+          <div className="space-y-2">
+            <p className="text-sm text-muted">미리보기 키</p>
+            <KeyStepper
+              value={imageSheet ? selected.sheetKey || "—" : previewKey}
+              referenceKey={selected.sheetKey}
+              onChange={setPreviewKey}
+              disabledReason={imageSheet ? IMAGE_SHEET_KEY_LOCKED : undefined}
+            />
+          </div>
+          <SelectedSheet sheet={selected} performanceKey={imageSheet ? selected.sheetKey : previewKey} />
         </>
       )}
     </section>

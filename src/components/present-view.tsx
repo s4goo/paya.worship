@@ -7,7 +7,7 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
 import { SelectedSheet } from "@/components/selected-sheet";
 import { SheetSelector } from "@/components/sheet-selector";
-import { sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
+import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { formatServiceDate } from "@/lib/format";
 import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
@@ -100,6 +100,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   const songIndex = Math.min(selectedIndex, lastSongIndex);
   const current = items[songIndex];
   const selectedSheet = current?.sheets.find((sheet) => sheet.id === current.selectedSheetId);
+  const imageSheet = selectedSheet != null && sheetKind(selectedSheet.mime) === "image";
   const practiceVideo = practice && current ? youtubeHref(current.youtubeUrl) : null;
 
   function changeSheet(sheetId: string) {
@@ -124,6 +125,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   }, [lastSongIndex]);
 
   const changeKey = useCallback((itemId: string, key: string) => {
+    if (imageSheet) return;
     setKeyError(null);
     startKeyChange(async () => {
       setOptimisticKey({ itemId, key });
@@ -134,7 +136,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
         setKeyError("키를 저장하지 못했습니다.");
       }
     });
-  }, [setOptimisticKey, startKeyChange]);
+  }, [imageSheet, setOptimisticKey, startKeyChange]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -143,14 +145,14 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
-      } else if (practice && current && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      } else if (practice && current && !imageSheet && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         event.preventDefault();
         changeKey(current.id, stepKey(current.performanceKey, event.key === "ArrowUp" ? 1 : -1));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changeKey, current, moveSong, practice]);
+  }, [changeKey, current, imageSheet, moveSong, practice]);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
@@ -165,7 +167,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
         <p className="text-sm text-muted">
-          {practice ? "좌우 방향키로 곡 이동 · 위아래 방향키로 키 변경" : "좌우 방향키로 곡 이동"}
+          좌우 방향키로 곡 이동{practice && current && !imageSheet && " · 위아래 방향키로 키 변경"}
         </p>
       </header>
 
@@ -217,6 +219,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
                       value={current.performanceKey}
                       referenceKey={current.originalKey}
                       onChange={(key) => changeKey(current.id, key)}
+                      disabledReason={imageSheet ? IMAGE_SHEET_KEY_LOCKED : undefined}
                     />
                     {practiceVideo ? (
                       <a
@@ -229,7 +232,9 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
                       </a>
                     ) : null}
                   </div>
-                  <p role="status" className="text-sm text-muted">{savingKey ? "저장 중…" : "악보 선택과 연주 키는 콘티에 저장됩니다."}</p>
+                  <p role="status" className="text-sm text-muted">
+                    {savingKey ? "저장 중…" : imageSheet ? "악보 선택은 콘티에 저장됩니다." : "악보 선택과 연주 키는 콘티에 저장됩니다."}
+                  </p>
                   {keyError ? <p role="alert" className="text-sm text-danger">{keyError}</p> : null}
                 </div>
               ) : null}
