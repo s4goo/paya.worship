@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { emptyCategories, normalizeCategories } from "@/lib/song-categories";
 import { formatISODate } from "@/lib/format";
 import { readParts, type LegacySection } from "@/lib/parts";
+import { readSetlistAssignments } from "@/lib/setlist-assignments";
 import type {
   HomeBoard,
   SetlistDetail,
@@ -284,6 +285,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
         title,
         service_date AS serviceDate,
         service_label AS serviceLabel,
+        assignments,
         notes,
         created_at AS createdAt,
         updated_at AS updatedAt
@@ -368,6 +370,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
     title: text(row.title),
     serviceDate: text(row.serviceDate),
     serviceLabel: text(row.serviceLabel),
+    assignments: readSetlistAssignments(jsonValue(row.assignments)),
     notes: text(row.notes),
     createdAt: integer(row.createdAt),
     updatedAt: integer(row.updatedAt),

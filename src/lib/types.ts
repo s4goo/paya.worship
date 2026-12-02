@@ -1,4 +1,5 @@
 import type { Part } from "@/lib/parts";
+import type { SetlistAssignments } from "@/lib/setlist-assignments";
 
 export type ActionResult<T = null> =
   | { ok: true; data: T }
@@ -79,6 +80,7 @@ export type SetlistDetail = {
   title: string;
   serviceDate: string;
   serviceLabel: string;
+  assignments: SetlistAssignments;
   notes: string;
   createdAt: number;
   updatedAt: number;
@@ -104,7 +106,6 @@ export type SetlistMeta = {
   id: string;
   title: string;
   serviceDate: string;
-  serviceLabel: string;
   notes: string;
 };
 

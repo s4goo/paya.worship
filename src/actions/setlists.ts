@@ -8,6 +8,7 @@ import { isId } from "@/lib/ids";
 import { getSong } from "@/lib/queries";
 import { refreshApp } from "@/lib/refresh";
 import { invalidPartMessage, type Part } from "@/lib/parts";
+import { isSetlistAssignment, SETLIST_ASSIGNMENT_NAME_LIMIT, type SetlistAssignment } from "@/lib/setlist-assignments";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, SetlistItem, SetlistMeta } from "@/lib/types";
 
@@ -47,22 +48,36 @@ export async function createSetlist(formData: FormData) {
 export async function updateSetlistMeta(meta: SetlistMeta): Promise<ActionResult> {
   if (!isId(meta.id)) return { ok: false, message: "콘티를 찾지 못했습니다." };
   const title = meta.title.trim();
-  const serviceLabel = meta.serviceLabel.trim();
   if (!title) return { ok: false, message: "콘티 제목을 입력해 주세요." };
   if (title.length > 120) return { ok: false, message: "콘티 제목은 120자 이하로 적어 주세요." };
   if (!isIsoDate(meta.serviceDate)) return { ok: false, message: "예배 날짜를 확인해 주세요." };
-  if (!serviceLabel || serviceLabel.length > 40) return { ok: false, message: "예배 이름을 확인해 주세요." };
   if (meta.notes.length > 2000) return { ok: false, message: "메모는 2000자 이하로 적어 주세요." };
 
   const result = getDb()
     .prepare(
       `
       UPDATE setlists
-      SET title = ?, service_date = ?, service_label = ?, notes = ?, updated_at = ?
+      SET title = ?, service_date = ?, notes = ?, updated_at = ?
       WHERE id = ?
     `,
     )
-    .run(title, meta.serviceDate, serviceLabel, meta.notes.trim(), Date.now(), meta.id);
+    .run(title, meta.serviceDate, meta.notes.trim(), Date.now(), meta.id);
+  if (Number(result.changes) === 0) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: null };
+}
+
+export async function setSetlistAssignment(setlistId: string, role: SetlistAssignment, value: string): Promise<ActionResult> {
+  if (!isId(setlistId)) return { ok: false, message: "콘티를 찾지 못했습니다." };
+  if (!isSetlistAssignment(role) || typeof value !== "string") return { ok: false, message: "담당자를 확인해 주세요." };
+  const name = value.trim();
+  if (name.length > SETLIST_ASSIGNMENT_NAME_LIMIT) {
+    return { ok: false, message: `이름은 ${SETLIST_ASSIGNMENT_NAME_LIMIT}자 이하로 적어 주세요.` };
+  }
+
+  const result = getDb()
+    .prepare("UPDATE setlists SET assignments = json_patch(assignments, ?), updated_at = ? WHERE id = ?")
+    .run(JSON.stringify({ [role]: name || null }), Date.now(), setlistId);
   if (Number(result.changes) === 0) return { ok: false, message: "콘티를 찾지 못했습니다." };
   refreshApp();
   return { ok: true, data: null };

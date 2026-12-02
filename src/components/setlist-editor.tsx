@@ -11,6 +11,7 @@ import {
   setItemFlow,
   setItemKey,
   setItemNotes,
+  setSetlistAssignment,
   updateSetlistMeta,
 } from "@/actions/setlists";
 import { Button, ButtonLink } from "@/components/button";
@@ -21,7 +22,7 @@ import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { sheetLinkLabel, sortSheets } from "@/lib/sheet-keys";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
-import { SERVICE_LABELS } from "@/lib/sections";
+import { SETLIST_ASSIGNMENT_NAME_LIMIT, SETLIST_SESSION_ROLES, type SetlistAssignment } from "@/lib/setlist-assignments";
 import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
 
 function withLatestSongs(current: SetlistItem[], incoming: SetlistItem[]) {
@@ -62,7 +63,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const [items, setItems] = useState(setlist.items);
   const [title, setTitle] = useState(setlist.title);
   const [serviceDate, setServiceDate] = useState(setlist.serviceDate);
-  const [serviceLabel, setServiceLabel] = useState(setlist.serviceLabel);
+  const [assignments, setAssignments] = useState(setlist.assignments);
+  const savedAssignments = useRef(setlist.assignments);
   const [notes, setNotes] = useState(setlist.notes);
   const [songId, setSongId] = useState(songs[0]?.id ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -87,9 +89,35 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
       id: setlist.id,
       title: next.title ?? title,
       serviceDate: next.serviceDate ?? serviceDate,
-      serviceLabel: next.serviceLabel ?? serviceLabel,
       notes: next.notes ?? notes,
     };
+  }
+
+  function assignmentField(role: SetlistAssignment, label: string) {
+    return (
+      <label key={role} className="block">
+        <span className="mb-1 block text-sm text-muted">{label}</span>
+        <input
+          className="field"
+          maxLength={SETLIST_ASSIGNMENT_NAME_LIMIT}
+          value={assignments[role] ?? ""}
+          onChange={(event) => {
+            const name = event.target.value;
+            setAssignments((current) => ({ ...current, [role]: name }));
+          }}
+          onBlur={(event) => {
+            const name = event.target.value.trim();
+            setAssignments((current) => ({ ...current, [role]: name }));
+            enqueue(async () => {
+              if (name === (savedAssignments.current[role] ?? "")) return { ok: true, data: null };
+              const result = await setSetlistAssignment(setlist.id, role, name);
+              if (result.ok) savedAssignments.current = { ...savedAssignments.current, [role]: name };
+              return result;
+            });
+          }}
+        />
+      </label>
+    );
   }
 
   function move(index: number, direction: -1 | 1) {
@@ -171,21 +199,13 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             }}
           />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">예배</span>
-          <input
-            className="field"
-            list="service-labels"
-            value={serviceLabel}
-            onChange={(event) => setServiceLabel(event.target.value)}
-            onBlur={() => enqueue(() => updateSetlistMeta(meta()))}
-          />
-          <datalist id="service-labels">
-            {SERVICE_LABELS.map((label) => (
-              <option key={label} value={label} />
-            ))}
-          </datalist>
-        </label>
+        {assignmentField("leader", "인도자")}
+        <section aria-labelledby="setlist-sessions" className="border-t border-line pt-4 wide:col-span-2">
+          <h2 id="setlist-sessions" className="text-lg font-semibold">세션</h2>
+          <div className="mt-3 grid grid-cols-2 gap-4 wide:grid-cols-3">
+            {SETLIST_SESSION_ROLES.map(({ id, label }) => assignmentField(id, label))}
+          </div>
+        </section>
         <label className="block wide:col-span-2">
           <span className="mb-1 block text-sm text-muted">메모</span>
           <textarea

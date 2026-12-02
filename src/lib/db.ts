@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS setlists (
   title TEXT NOT NULL,
   service_date TEXT NOT NULL,
   service_label TEXT NOT NULL DEFAULT '주일예배',
+  assignments TEXT NOT NULL DEFAULT '{}',
   notes TEXT NOT NULL DEFAULT '',
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
@@ -119,6 +120,8 @@ function migrate(db: DatabaseSync) {
   if (!songs.includes("score_file")) db.exec("ALTER TABLE songs ADD COLUMN score_file TEXT NOT NULL DEFAULT ''");
   const sheets = columnNames(db, "sheets");
   if (!sheets.includes("catalog_file")) db.exec("ALTER TABLE sheets ADD COLUMN catalog_file TEXT NOT NULL DEFAULT ''");
+  const setlists = columnNames(db, "setlists");
+  if (!setlists.includes("assignments")) db.exec("ALTER TABLE setlists ADD COLUMN assignments TEXT NOT NULL DEFAULT '{}'");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS songs_catalog_slug_idx ON songs(catalog_slug) WHERE catalog_slug IS NOT NULL");
 }
 
