@@ -1,13 +1,18 @@
 "use client";
 
 import { useId, useState } from "react";
-import { closestCenter, DndContext, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
 import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, type Part } from "@/lib/parts";
 
-function SortablePart({ part, onSaveMemo, onRemove }: { part: Part; onSaveMemo: (memo: string) => void; onRemove: () => void }) {
+function SortablePart({ part, editingDraft, onUpdate, onRemove }: {
+  part: Part;
+  editingDraft: boolean;
+  onUpdate: (part: Part) => void;
+  onRemove: () => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: part.id });
   const [draft, setDraft] = useState<string | null>(null);
   const label = partLabel(part);
@@ -29,7 +34,20 @@ function SortablePart({ part, onSaveMemo, onRemove }: { part: Part; onSaveMemo: 
           ≡
         </button>
         <div className="min-w-0 flex-1 border-x border-line px-3 py-3">
-          <span className="block font-semibold">{label}</span>
+          {editingDraft ? (
+            <select
+              aria-label={`${label} 파트 변경`}
+              className="w-full font-semibold"
+              value={label}
+              onChange={(event) => {
+                const option = PART_OPTIONS.find(({ label }) => label === event.target.value);
+                if (option) onUpdate({ ...part, type: option.type, number: option.number });
+              }}
+            >
+              {PART_OPTIONS.some((option) => option.label === label) ? null : <option>{label}</option>}
+              {PART_OPTIONS.map(({ label }) => <option key={label}>{label}</option>)}
+            </select>
+          ) : <span className="block font-semibold">{label}</span>}
           {part.memo && draft === null ? <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{part.memo}</p> : null}
         </div>
         <button
@@ -49,32 +67,39 @@ function SortablePart({ part, onSaveMemo, onRemove }: { part: Part; onSaveMemo: 
         <div className="space-y-3 border-t border-line p-3">
           <label className="block">
             <span className="mb-1 block text-sm text-muted">{label} 메모</span>
-            <textarea className="field" rows={2} maxLength={PART_MEMO_LIMIT} value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <textarea
+              className="field"
+              rows={2}
+              maxLength={PART_MEMO_LIMIT}
+              value={editingDraft ? part.memo : draft}
+              onChange={(event) => editingDraft ? onUpdate({ ...part, memo: event.target.value }) : setDraft(event.target.value)}
+            />
           </label>
-          <div className="flex gap-2">
+          {!editingDraft && <div className="flex gap-2">
             <Button
               className="min-h-11"
               onClick={() => {
                 const memo = draft.trim();
-                if (memo !== part.memo) onSaveMemo(memo);
+                if (memo !== part.memo) onUpdate({ ...part, memo });
                 setDraft(null);
               }}
             >
               저장
             </Button>
             <Button tone="ghost" className="min-h-11" onClick={() => setDraft(null)}>취소</Button>
-          </div>
+          </div>}
         </div>
       ) : null}
     </div>
   );
 }
 
-export function OrderEditor({ flow, onChange }: { flow: Part[]; onChange: (flow: Part[]) => void }) {
+export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Part[]; onChange: (flow: Part[]) => void; editingDraft?: boolean }) {
   const dndId = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
   function onDragEnd(event: DragEndEvent) {
@@ -103,7 +128,8 @@ export function OrderEditor({ flow, onChange }: { flow: Part[]; onChange: (flow:
               <SortablePart
                 key={part.id}
                 part={part}
-                onSaveMemo={(memo) => onChange(flow.map((item) => (item.id === part.id ? { ...item, memo } : item)))}
+                editingDraft={editingDraft}
+                onUpdate={(updated) => onChange(flow.map((item) => item.id === part.id ? updated : item))}
                 onRemove={() => onChange(flow.filter((item) => item.id !== part.id))}
               />
             ))}

@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useId, useOptimistic, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { setItemKey } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
+import { PracticeOrderButton } from "@/components/practice-order-button";
 import { ScoreView } from "@/components/score-view";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { formatServiceDate } from "@/lib/format";
@@ -15,10 +16,10 @@ import { youtubeHref } from "@/lib/youtube";
 
 export type StageMode = "performance" | "practice";
 
-function PartOrder({ flow }: { flow: Part[] }) {
+function PartOrder({ flow, children }: { flow: Part[]; children?: ReactNode }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const memoId = useId();
-  if (flow.length === 0) return null;
+  if (flow.length === 0 && !children) return null;
 
   const groups = groupConsecutiveParts(flow).map((parts) => {
     const [first] = parts;
@@ -32,30 +33,35 @@ function PartOrder({ flow }: { flow: Part[] }) {
 
   return (
     <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
-      <ol role="list" className="flex flex-wrap gap-2">
-        {groups.map(({ id, label, notes }) => {
-          const expanded = id === openGroup?.id;
-          return (
-            <li key={id}>
-              {notes.length > 0 ? (
-                <button
-                  type="button"
-                  className={`${badge} gap-2 ${expanded ? "border-ink bg-ink text-white" : "border-ink bg-wash hover:bg-sheet"}`}
-                  aria-expanded={expanded}
-                  aria-controls={memoId}
-                  onClick={() => setOpenId(expanded ? null : id)}
-                >
-                  {label}
-                  <span className="text-xs whitespace-nowrap">{notes.length > 1 ? `메모 ${notes.length}개` : "메모"}</span>
-                  <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
-                </button>
-              ) : (
-                <span className={`${badge} border-line`}>{label}</span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="flex flex-wrap items-center gap-2">
+        {groups.length > 0 && (
+          <ol role="list" className="flex flex-wrap gap-2">
+            {groups.map(({ id, label, notes }) => {
+              const expanded = id === openGroup?.id;
+              return (
+                <li key={id}>
+                  {notes.length > 0 ? (
+                    <button
+                      type="button"
+                      className={`${badge} gap-2 ${expanded ? "border-ink bg-ink text-white" : "border-ink bg-wash hover:bg-sheet"}`}
+                      aria-expanded={expanded}
+                      aria-controls={memoId}
+                      onClick={() => setOpenId(expanded ? null : id)}
+                    >
+                      {label}
+                      <span className="text-xs whitespace-nowrap">{notes.length > 1 ? `메모 ${notes.length}개` : "메모"}</span>
+                      <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                    </button>
+                  ) : (
+                    <span className={`${badge} border-line`}>{label}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        {children}
+      </div>
       <div id={memoId} hidden={!openGroup} className="mt-2 border border-line bg-wash px-3 py-2 text-sm">
         {openGroup ? (
           <>
@@ -152,7 +158,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
-      if (target instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (target instanceof HTMLElement && (target.closest("dialog[open]") || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
@@ -217,7 +223,9 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
             <div className="mb-4">
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <h2 className="max-w-full shrink-0 pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
-                <PartOrder key={current.id} flow={current.flow} />
+                <PartOrder key={current.id} flow={current.flow}>
+                  {practice && <PracticeOrderButton itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
+                </PartOrder>
               </div>
               {current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
               {practice ? (
