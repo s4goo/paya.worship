@@ -52,7 +52,7 @@ export function seedIfNeeded(db: DatabaseSync) {
       "G",
       72,
       "4/4",
-      "예시 곡입니다. 악보 파일을 올리면 크게 보기에서 그 악보를 봅니다.",
+      "예시 곡입니다. 악보 파일을 올리면 연습과 합주 화면에서 볼 수 있습니다.",
       JSON.stringify(morningFlow),
       now,
       now,

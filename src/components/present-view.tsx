@@ -1,13 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useOptimistic, useState, useTransition } from "react";
 import Link from "next/link";
+import { setItemKey } from "@/actions/setlists";
+import { KeyStepper } from "@/components/key-stepper";
 import { ScoreView } from "@/components/score-view";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { formatServiceDate } from "@/lib/format";
 import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
 import { defaultSheetKey, sheetsForKey } from "@/lib/sheet-keys";
+import { stepKey } from "@/lib/transpose";
 import type { SetlistDetail, Sheet } from "@/lib/types";
+import { youtubeHref } from "@/lib/youtube";
+
+export type StageMode = "performance" | "practice";
 
 function PartOrder({ flow }: { flow: Part[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -112,17 +118,36 @@ function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; pr
   );
 }
 
-export function PresentView({ setlist }: { setlist: SetlistDetail }) {
+export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode }) {
   useRefreshOnShow();
-  const { items } = setlist;
+  const practice = mode === "practice";
+  const [savingKey, startKeyChange] = useTransition();
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [items, setOptimisticKey] = useOptimistic(setlist.items, (items, { itemId, key }: { itemId: string; key: string }) =>
+    items.map((item) => (item.id === itemId ? { ...item, performanceKey: key } : item)),
+  );
   const [selectedIndex, setSelectedIndex] = useState(0);
   const lastSongIndex = Math.max(items.length - 1, 0);
   const songIndex = Math.min(selectedIndex, lastSongIndex);
   const current = items[songIndex];
+  const practiceVideo = practice && current ? youtubeHref(current.youtubeUrl) : null;
 
   const moveSong = useCallback((direction: -1 | 1) => {
     setSelectedIndex((index) => Math.min(Math.max(Math.min(index, lastSongIndex) + direction, 0), lastSongIndex));
   }, [lastSongIndex]);
+
+  const changeKey = useCallback((itemId: string, key: string) => {
+    setKeyError(null);
+    startKeyChange(async () => {
+      setOptimisticKey({ itemId, key });
+      try {
+        const result = await setItemKey(itemId, key);
+        setKeyError(result.ok ? null : result.message);
+      } catch {
+        setKeyError("키를 저장하지 못했습니다.");
+      }
+    });
+  }, [setOptimisticKey, startKeyChange]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -131,11 +156,14 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
+      } else if (practice && current && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+        event.preventDefault();
+        changeKey(current.id, stepKey(current.performanceKey, event.key === "ArrowUp" ? 1 : -1));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [moveSong]);
+  }, [changeKey, current, moveSong, practice]);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
@@ -144,11 +172,14 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
           <Link href={`/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold">
             편집으로 돌아가기
           </Link>
+          <p className="text-sm font-semibold text-muted">{practice ? "연습 모드" : "합주 모드"}</p>
           <h1 className="text-xl font-semibold wide:text-2xl">{setlist.title}</h1>
           <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
-        <p className="text-sm text-muted">좌우 방향키로 곡 이동</p>
+        <p className="text-sm text-muted">
+          {practice ? "좌우 방향키로 곡 이동 · 위아래 방향키로 키 변경" : "좌우 방향키로 곡 이동"}
+        </p>
       </header>
 
       {!current ? (
@@ -189,6 +220,29 @@ export function PresentView({ setlist }: { setlist: SetlistDetail }) {
                 <PartOrder key={current.id} flow={current.flow} />
               </div>
               {current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
+              {practice ? (
+                <div className="mt-3 space-y-2">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <KeyStepper
+                      value={current.performanceKey}
+                      referenceKey={current.originalKey}
+                      onChange={(key) => changeKey(current.id, key)}
+                    />
+                    {practiceVideo ? (
+                      <a
+                        className="inline-flex min-h-12 items-center border border-line bg-sheet px-3 text-sm font-semibold hover:bg-wash"
+                        href={practiceVideo}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        유튜브 바로가기
+                      </a>
+                    ) : null}
+                  </div>
+                  <p role="status" className="text-sm text-muted">{savingKey ? "키 저장 중…" : "키 변경은 콘티에 저장됩니다."}</p>
+                  {keyError ? <p role="alert" className="text-sm text-danger">{keyError}</p> : null}
+                </div>
+              ) : null}
             </div>
             {current.hasScore ? (
               <ScoreView songId={current.songId} fromKey={current.originalKey} toKey={current.performanceKey} />

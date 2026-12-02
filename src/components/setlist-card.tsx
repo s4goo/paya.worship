@@ -11,12 +11,15 @@ export function SetlistCard({ setlist }: { setlist: SetlistSummary }) {
           <h2 className="mt-1 text-2xl font-semibold">{setlist.title}</h2>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 wide:flex wide:w-auto">
-          <ButtonLink href={`/setlists/${setlist.id}`} tone="ghost" className="w-full wide:w-auto">
+        <div className="grid w-full grid-cols-3 gap-2 wide:flex wide:w-auto">
+          <ButtonLink href={`/setlists/${setlist.id}`} tone="ghost" className="min-h-11 w-full wide:w-auto">
             편집
           </ButtonLink>
-          <ButtonLink href={`/setlists/${setlist.id}/present`} className="w-full wide:w-auto">
-            크게 보기
+          <ButtonLink href={`/setlists/${setlist.id}/practice`} tone="ghost" className="min-h-11 w-full wide:w-auto">
+            연습 시작
+          </ButtonLink>
+          <ButtonLink href={`/setlists/${setlist.id}/present`} className="min-h-11 w-full wide:w-auto">
+            합주 시작
           </ButtonLink>
         </div>
       </div>
