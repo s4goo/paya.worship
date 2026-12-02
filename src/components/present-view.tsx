@@ -159,8 +159,9 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
       <header className="flex flex-col gap-2 border-b border-line px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 wide:flex-row wide:items-end wide:justify-between wide:px-8">
         <div className="min-w-0">
-          <Link href={`/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold">
-            편집으로 돌아가기
+          <Link href={`/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+            <span aria-hidden="true">←</span>
+            <span className="underline underline-offset-2">편집으로 돌아가기</span>
           </Link>
           <p className="text-sm font-semibold text-muted">{practice ? "연습 모드" : "합주 모드"}</p>
           <h1 className="text-xl font-semibold wide:text-2xl">{setlist.title}</h1>
