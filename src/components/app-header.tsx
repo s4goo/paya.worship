@@ -39,7 +39,7 @@ export function AppHeader({ version }: { version: string }) {
   }, [pathname]);
 
   return (
-    <header className="app-menu sticky top-0 z-30 border-b border-line bg-sheet tablet:bg-menu desktop:z-auto desktop:overflow-hidden desktop:border-b-0 desktop:bg-menu">
+    <header className="app-menu sticky top-0 z-30 border-line bg-sheet phone:border-b desktop:z-auto desktop:overflow-hidden desktop:bg-menu">
       <div className="app-menu-content px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:border-r desktop:border-line desktop:px-4 desktop:py-6">
         <Link href="/" className="desk-brand flex min-w-0 items-baseline gap-2 desktop:block">
           <span className="text-lg font-bold tablet:text-2xl">PAYA </span>
