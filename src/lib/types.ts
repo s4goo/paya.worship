@@ -64,6 +64,7 @@ export type SetlistItem = {
   songId: string;
   sortOrder: number;
   performanceKey: string;
+  selectedSheetId: string | null;
   flow: Part[];
   notes: string;
   songTitle: string;

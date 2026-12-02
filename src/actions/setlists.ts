@@ -11,6 +11,7 @@ import { invalidPartMessage, type Part } from "@/lib/parts";
 import { isSetlistAssignment, SETLIST_ASSIGNMENT_NAME_LIMIT, type SetlistAssignment } from "@/lib/setlist-assignments";
 import { parseKey } from "@/lib/transpose";
 import type { ActionResult, SetlistItem, SetlistMeta } from "@/lib/types";
+import { defaultSheetId, sheetKind } from "@/lib/sheet-selection";
 
 type Row = Record<string, SQLOutputValue>;
 
@@ -97,6 +98,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
   if (!song) return { ok: false, message: "곡을 찾지 못했습니다." };
 
   const itemId = crypto.randomUUID();
+  const selectedSheetId = defaultSheetId(song.sheets, song.originalKey);
   const inserted = withTransaction((db) => {
     const setlist = db.prepare("SELECT id FROM setlists WHERE id = ?").get(setlistId);
     if (!setlist) return false;
@@ -105,10 +107,10 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
       .get(setlistId) as Row;
     db.prepare(
       `
-      INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, flow, notes)
-      VALUES (?, ?, ?, ?, ?, ?, '')
+      INSERT INTO setlist_items (id, setlist_id, song_id, sort_order, performance_key, flow, notes, selected_sheet_id)
+      VALUES (?, ?, ?, ?, ?, ?, '', ?)
     `,
-    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, "[]");
+    ).run(itemId, setlistId, songId, Number(order.maxOrder) + 1, song.originalKey, "[]", selectedSheetId);
     touch(db, setlistId);
     return true;
   });
@@ -120,6 +122,7 @@ export async function addSetlistItem(setlistId: string, songId: string): Promise
     songId: song.id,
     sortOrder: 0,
     performanceKey: song.originalKey,
+    selectedSheetId,
     flow: [],
     notes: "",
     songTitle: song.title,
@@ -171,6 +174,27 @@ export async function reorderSetlistItems(setlistId: string, orderedIds: string[
   if (!saved) return { ok: false, message: "순서를 저장하지 못했습니다." };
   refreshApp();
   return { ok: true, data: null };
+}
+
+export async function setItemSheet(itemId: string, sheetId: string): Promise<ActionResult<{ selectedSheetId: string; performanceKey: string }>> {
+  if (!isId(itemId) || !isId(sheetId)) return { ok: false, message: "악보를 확인해 주세요." };
+  const saved = withTransaction((db) => {
+    const row = db.prepare(`
+      SELECT i.setlist_id AS setlistId, i.performance_key AS performanceKey, s.mime, s.sheet_key AS sheetKey
+      FROM setlist_items i JOIN sheets s ON s.song_id = i.song_id
+      WHERE i.id = ? AND s.id = ?
+    `).get(itemId, sheetId) as Row | undefined;
+    if (!row) return null;
+    const performanceKey = sheetKind(text(row.mime)) === "image" && parseKey(text(row.sheetKey))
+      ? text(row.sheetKey) : text(row.performanceKey);
+    db.prepare("UPDATE setlist_items SET selected_sheet_id = ?, performance_key = ? WHERE id = ?")
+      .run(sheetId, performanceKey, itemId);
+    touch(db, text(row.setlistId));
+    return { selectedSheetId: sheetId, performanceKey };
+  });
+  if (!saved) return { ok: false, message: "이 곡의 악보를 찾지 못했습니다." };
+  refreshApp();
+  return { ok: true, data: saved };
 }
 
 export async function setItemKey(itemId: string, key: string): Promise<ActionResult> {

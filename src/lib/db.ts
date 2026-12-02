@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS setlist_items (
   song_id TEXT NOT NULL REFERENCES songs(id) ON DELETE RESTRICT,
   sort_order INTEGER NOT NULL DEFAULT 0,
   performance_key TEXT NOT NULL,
+  selected_sheet_id TEXT,
   flow TEXT,
   notes TEXT NOT NULL DEFAULT ''
 );
@@ -99,12 +100,23 @@ export function getDb() {
     seedIfNeeded(globalForDb.payaDb);
     globalForDb.payaSeeded = true;
   }
-  const revision = sheetCatalogRevision();
+  // Include the catalog format so hot reload also imports legacy XML as sheet rows.
+  const revision = `named-sheets-v1:${sheetCatalogRevision()}`;
   // Re-read the catalog when a score file or song.json changes.
   if (globalForDb.payaSheetCatalogRevision !== revision) {
     syncSheetCatalog(globalForDb.payaDb);
     globalForDb.payaSheetCatalogRevision = revision;
   }
+  // Pin a concrete sheet once for older setlist items that predate sheet selection.
+  globalForDb.payaDb.exec(`
+    UPDATE setlist_items SET selected_sheet_id = (
+      SELECT s.id FROM sheets s JOIN setlist_items i ON i.song_id = s.song_id
+      WHERE i.id = setlist_items.id
+      ORDER BY (s.mime = 'application/vnd.recordare.musicxml+xml') DESC,
+        (s.sheet_key = i.performance_key) DESC, s.created_at, s.rowid
+      LIMIT 1
+    ) WHERE selected_sheet_id IS NULL
+  `);
   return globalForDb.payaDb;
 }
 
@@ -122,6 +134,8 @@ function migrate(db: DatabaseSync) {
   if (!sheets.includes("catalog_file")) db.exec("ALTER TABLE sheets ADD COLUMN catalog_file TEXT NOT NULL DEFAULT ''");
   const setlists = columnNames(db, "setlists");
   if (!setlists.includes("assignments")) db.exec("ALTER TABLE setlists ADD COLUMN assignments TEXT NOT NULL DEFAULT '{}'");
+  const items = columnNames(db, "setlist_items");
+  if (!items.includes("selected_sheet_id")) db.exec("ALTER TABLE setlist_items ADD COLUMN selected_sheet_id TEXT");
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS songs_catalog_slug_idx ON songs(catalog_slug) WHERE catalog_slug IS NOT NULL");
 }
 

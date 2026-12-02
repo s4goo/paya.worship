@@ -6,8 +6,8 @@ import { MAX_SHEET_BYTES, SHEET_EXTENSIONS } from "./sheet-format.ts";
 import { emptyCategories, normalizeCategories, serializeCategories } from "./song-categories.ts";
 import { canonicalKey, compareKeys, parseKey } from "./transpose.ts";
 import { youtubeHref } from "./youtube.ts";
-
-const MAX_SCORE_BYTES = 2 * 1024 * 1024;
+import { MUSICXML_MIME } from "./sheet-selection.ts";
+import { MAX_SCORE_BYTES, musicXmlError } from "./musicxml.ts";
 
 export const FIXED_SONG_MESSAGE = "고정 곡은 sheets 폴더에서만 수정할 수 있습니다.";
 export const DUPLICATE_TITLE_MESSAGE = "같은 제목의 곡이 이미 있습니다.";
@@ -30,6 +30,8 @@ export type CatalogSong = {
   categories: Record<string, string>;
   sheets: CatalogSheet[];
   score: string;
+  scoreName: string;
+  scoreKey: string;
 };
 
 export type CatalogIssue = {
@@ -84,16 +86,11 @@ export function catalogSheetAbsolutePath(root: string, slug: string, file: strin
     throw new Error("잘못된 악보 경로입니다.");
   }
   const parts = file.split("/");
-  if (parts.length !== 2) throw new Error("잘못된 악보 경로입니다.");
-  const [key, name] = parts;
-  if (!key || !name || key !== path.basename(key) || name !== path.basename(name)) {
-    throw new Error("잘못된 악보 경로입니다.");
-  }
-  if (key === "." || key === ".." || name === "." || name === "..") {
+  if (parts.some((part) => !part || part === "." || part === ".." || /[\\:]/.test(part))) {
     throw new Error("잘못된 악보 경로입니다.");
   }
   const songDir = path.resolve(root, slug);
-  const full = path.resolve(songDir, key, name);
+  const full = path.resolve(songDir, ...parts);
   if (!full.startsWith(songDir + path.sep)) throw new Error("잘못된 악보 경로입니다.");
   return full;
 }
@@ -180,7 +177,7 @@ export function scaffoldSheetSong(root: string, title: string) {
     youtubeUrl: "",
     memo: "",
     categories: emptyCategories(),
-    sheets: {},
+    sheets: [],
   };
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "song.json"), `${JSON.stringify(song, null, 2)}\n`);
@@ -386,7 +383,9 @@ function syncSheets(db: DatabaseSync, song: CatalogSong, now: number) {
   const byFile = new Map(rows.filter((row) => row.catalogFile).map((row) => [row.catalogFile, row]));
   const keep = new Set<string>();
 
-  for (const sheet of song.sheets) {
+  const sheets = [...song.sheets];
+  if (song.score) sheets.push({ file: song.score, label: song.scoreName, key: song.scoreKey, mime: MUSICXML_MIME });
+  for (const sheet of sheets) {
     keep.add(sheet.file);
     const found = byFile.get(sheet.file);
     if (!found) {
@@ -469,6 +468,15 @@ function readSongFolder(root: string, slug: string) {
   issues.push(...parsedSheets.issues.map((message) => ({ slug, message })));
   const parsedScore = readScore(root, slug, record.score);
   if (parsedScore.issue) issues.push({ slug, message: parsedScore.issue });
+  const scoreConfig = record.score && typeof record.score === "object" ? record.score as Record<string, unknown> : null;
+  const scoreName = scoreConfig ? String(scoreConfig.name ?? "").trim() : `${title} 악보`;
+  const scoreKey = scoreConfig ? String(scoreConfig.key ?? "").trim() : originalKey;
+  if (parsedScore.score && (!scoreName || scoreName.length > 80 || !parseKey(scoreKey))) {
+    issues.push({ slug, message: "인터랙티브 악보의 name과 key를 확인해 주세요." });
+  }
+  if (parsedScore.score && parsedSheets.sheets.some((sheet) => sheet.file === parsedScore.score)) {
+    issues.push({ slug, message: "같은 악보 파일이 두 번 적혀 있습니다." });
+  }
 
   if (issues.length > 0) return { song: null, issues };
   return {
@@ -483,12 +491,18 @@ function readSongFolder(root: string, slug: string) {
       categories,
       sheets: parsedSheets.sheets,
       score: parsedScore.score,
+      scoreName,
+      scoreKey,
     },
     issues,
   };
 }
 
 function readScore(root: string, slug: string, value: unknown) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    value = (value as Record<string, unknown>).file;
+    if (typeof value !== "string" || !value.trim()) return { score: "", issue: "MusicXML 파일 이름을 적어 주세요." };
+  }
   if (value == null || value === "") return { score: "", issue: null };
   if (typeof value !== "string") return { score: "", issue: "MusicXML 파일 이름을 적어 주세요." };
   const file = value.trim();
@@ -504,15 +518,68 @@ function readScore(root: string, slug: string, value: unknown) {
   }
   if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return { score: "", issue: "MusicXML 파일이 없습니다." };
   if (fs.statSync(full).size > MAX_SCORE_BYTES) return { score: "", issue: "MusicXML은 2MB 이하만 둘 수 있습니다." };
+  const error = musicXmlError(fs.readFileSync(full, "utf8"));
+  if (error) return { score: "", issue: error };
   return { score: file, issue: null };
+}
+
+function readNamedSheets(root: string, slug: string, entries: unknown[]) {
+  const sheets: CatalogSheet[] = [];
+  const issues: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+      issues.push("악보 설정에 type, name, key, file을 적어 주세요.");
+      continue;
+    }
+    const config = entry as Record<string, unknown>;
+    const name = typeof config.name === "string" ? config.name.trim() : "";
+    const key = typeof config.key === "string" ? config.key.trim() : "";
+    const file = typeof config.file === "string" ? config.file.trim() : "";
+    if (!name || name.length > 80 || !parseKey(key) || !file) {
+      issues.push("악보 이름(name), 키(key), 파일(file)을 확인해 주세요.");
+      continue;
+    }
+    if (seen.has(file)) {
+      issues.push("같은 악보 파일이 두 번 적혀 있습니다.");
+      continue;
+    }
+    seen.add(file);
+    if (config.type === "interactive") {
+      const parsed = readScore(root, slug, file);
+      if (parsed.issue) issues.push(parsed.issue);
+      else sheets.push({ file, label: name, key, mime: MUSICXML_MIME });
+      continue;
+    }
+    if (config.type !== "image") {
+      issues.push("악보 type은 image 또는 interactive여야 합니다.");
+      continue;
+    }
+    const mime = SHEET_EXTENSIONS[path.extname(file).toLowerCase()];
+    if (!mime) {
+      issues.push("이미지 악보는 PNG, JPG, WEBP, GIF 파일이어야 합니다.");
+      continue;
+    }
+    try {
+      const full = catalogSheetAbsolutePath(root, slug, file);
+      if (!fs.statSync(full).isFile()) throw new Error();
+      if (fs.statSync(full).size > MAX_SHEET_BYTES) {
+        issues.push("악보는 20MB 이하만 올릴 수 있습니다.");
+        continue;
+      }
+      sheets.push({ file, label: name, key, mime });
+    } catch {
+      issues.push("악보 파일 경로를 확인해 주세요.");
+    }
+  }
+  return { sheets, issues };
 }
 
 function readSheetMap(root: string, slug: string, value: unknown) {
   // A song can have only a MusicXML score, with no key-folder images.
   if (value == null) return { sheets: [] as CatalogSheet[], issues: [] as string[] };
   if (Array.isArray(value)) {
-    if (value.length === 0) return { sheets: [] as CatalogSheet[], issues: [] as string[] };
-    return { sheets: [] as CatalogSheet[], issues: ["악보는 키마다 파일 이름을 적어 주세요."] };
+    return readNamedSheets(root, slug, value);
   }
   if (!value || typeof value !== "object") {
     return { sheets: [] as CatalogSheet[], issues: ["악보 목록을 확인해 주세요."] };

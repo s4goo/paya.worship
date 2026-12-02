@@ -14,22 +14,24 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 곡은 두 종류다.
 
-- 화면에서 만든 곡. SQLite `data/paya.db`와 업로드 이미지 `data/sheets`. 이 폴더는 Git에 올리지 않는다.
+- 화면에서 만든 곡. SQLite `data/paya.db`와 업로드 악보 `data/sheets`. 이 폴더는 Git에 올리지 않는다.
 - 고정 곡. 저장소의 `sheets/곡-슬러그/`가 원본이다. 앱을 열 때 `syncSheetCatalog()`가 DB로 맞춘다. `songs.catalog_slug`가 있으면 고정 곡이고, 화면에서는 고치거나 지울 수 없다. 메시지는 `FIXED_SONG_MESSAGE`.
 
 고정 곡 폴더:
 
 ```text
 sheets/곡-슬러그/song.json
-sheets/곡-슬러그/score.musicxml          있으면 키 변경은 이 파일로 그린다
-sheets/곡-슬러그/Ab/1.jpg                MusicXML이 없을 때 쓰는 키별 이미지
+sheets/곡-슬러그/score.musicxml          인터랙티브 악보 파일
+sheets/곡-슬러그/Ab/1.jpg                이미지 악보 파일
 ```
 
-`song.json`의 `sheets`는 `{ "Ab": ["1.jpg"] }`처럼 키마다 파일 이름이다. `score`는 MusicXML 파일 이름이다. 둘 중 하나만 있어도 된다. 제목은 앱 전체에서 하나다. `categories.tempo`는 `느린곡`, `중간`, `빠른곡`만 허용한다. 항목을 늘릴 곳은 `src/lib/song-categories.ts`다.
+`song.json`의 `sheets`는 `{ "type": "image" | "interactive", "name": "악보 이름", "key": "Ab", "file": "파일 경로" }` 항목의 배열이다. 네 필드는 필수이고 key는 곡 원키가 아닌 파일의 기준 키다. 이미지 경로는 곡 폴더 기준이며 MusicXML은 곡 폴더 바로 아래에 둔다. 예전 키별 이미지 객체와 문자열 `score`도 읽는다. `score`는 `{ "name": "악보 이름", "key": "Ab", "file": "score.musicxml" }`도 된다. 자세한 예시는 README.md에 있다.
 
-지금 저장소에 있는 고정 곡은 `주를-바라보며`(원키 Ab, MusicXML과 Ab 이미지)와 `우리가-주를-더욱-사랑하고`(원키 E, MusicXML만)다.
+이미지와 인터랙티브 악보 모두 `sheets` 테이블에 저장한다. 인터랙티브 MIME은 `application/vnd.recordare.musicxml+xml`이다. 업로드 시 종류·이름·키를 반드시 지정한다. `setlist_items.selected_sheet_id`에 콘티의 각 곡이 사용할 악보를 저장하며, 편집·연습·합주가 같은 선택을 사용한다. 이미지 선택 시 연주 키를 이미지 키에 맞추지만, 이후 키 변경에도 이미지 원본은 바뀌지 않는다. 선택한 고정 악보가 제거되면 다른 악보로 자동 대체하지 않고 재선택을 안내한다.
 
-키를 바꾸면 `ScoreView`가 `/api/scores/[songId]`의 XML을 OpenSheetMusicDisplay로 그리고 `Sheet.Transpose`에 반음 수를 넣는다. `new-system`이 있으면 그 줄바꿈만 쓰고, 화면 너비로 줄을 더 나누지 않는다. 그린 뒤에는 그 악보 전체를 화면 너비에 맞춰 축소한다. 화면에서 한 줄의 마디 수를 고르지 않는다. 그 표시가 없는 악보는 화면 너비로 줄을 나눈다. XML이 없으면 예전처럼 그 키 폴더의 이미지를 보여 준다. 패키지는 `opensheetmusicdisplay`(BSD-3-Clause).
+인터랙티브 악보는 `ScoreView`가 `/api/sheets/[sheetId]`의 XML을 OpenSheetMusicDisplay로 그리고, 악보 기준 키에서 연주 키까지의 반음 수를 `Sheet.Transpose`에 넣는다. `new-system`이 있으면 그 줄바꿈만 쓰고 화면 너비로 줄을 더 나누지 않는다. 그린 뒤 악보 전체를 화면 너비에 맞춰 축소한다. 그 표시가 없는 악보는 화면 너비로 줄을 나눈다. 패키지는 `opensheetmusicdisplay`(BSD-3-Clause)다.
+
+제목은 앱 전체에서 하나다. `categories.tempo`는 `느린곡`, `중간`, `빠른곡`만 허용한다. 항목을 늘릴 곳은 `src/lib/song-categories.ts`다.
 
 새 고정 곡은 `npm run sheets:new -- "곡 제목"`, 폴더 검사는 `npm run sheets:check`다. 맞추는 코드는 `src/lib/sheet-catalog.ts`이고, `getDb()`가 폴더 수정 시각이 바뀌면 다시 동기화한다.
 

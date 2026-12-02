@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useId, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { setItemKey } from "@/actions/setlists";
+import { setItemKey, setItemSheet } from "@/actions/setlists";
 import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
-import { ScoreView } from "@/components/score-view";
+import { SelectedSheet } from "@/components/selected-sheet";
+import { SheetSelector } from "@/components/sheet-selector";
+import { sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { formatServiceDate } from "@/lib/format";
 import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
-import { defaultSheetKey, sheetsForKey } from "@/lib/sheet-keys";
+
 import { stepKey } from "@/lib/transpose";
-import type { SetlistDetail, Sheet } from "@/lib/types";
+import type { SetlistDetail } from "@/lib/types";
 import { youtubeHref } from "@/lib/youtube";
 
 export type StageMode = "performance" | "practice";
@@ -81,62 +83,41 @@ function PartOrder({ flow, children }: { flow: Part[]; children?: ReactNode }) {
   );
 }
 
-function SheetStage({ sheets, preferredKey, fallbackKey }: { sheets: Sheet[]; preferredKey: string; fallbackKey: string }) {
-  const [pageId, setPageId] = useState<string | null>(null);
-  const activeKey = defaultSheetKey(sheets, preferredKey, fallbackKey);
-  const pages = sheetsForKey(sheets, activeKey);
-  const sheet = pages.find((item) => item.id === pageId) ?? pages[0];
-  if (!sheet) {
-    return <p className="text-sm text-muted">이 곡에는 아직 악보가 없습니다. 곡 화면에서 이미지를 올려 주세요.</p>;
-  }
-  const image = sheet.mime.startsWith("image/");
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {preferredKey && activeKey && activeKey !== preferredKey ? (
-        <p className="text-sm text-muted">
-          {preferredKey} 악보가 없어 {activeKey} 악보를 보여 줍니다.
-        </p>
-      ) : null}
-      {pages.length > 1 ? (
-        <div className="flex gap-2 overflow-x-auto">
-          {pages.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setPageId(item.id)}
-              className={`min-h-11 shrink-0 border px-3 text-sm font-semibold ${item.id === sheet.id ? "border-ink bg-wash" : "border-line"}`}
-            >
-              {item.label || item.originalName}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <div className="min-h-[50vh] flex-1 overflow-hidden border border-line bg-sheet">
-        {image ? (
-          // Local sheet uploads have no fixed remote size.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={`/api/sheets/${sheet.id}`} alt={sheet.originalName} className="max-h-[70vh] w-full object-contain" />
-        ) : (
-          <iframe title={sheet.originalName} src={`/api/sheets/${sheet.id}`} className="h-[70vh] w-full" />
-        )}
-      </div>
-    </div>
-  );
-}
-
 export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode }) {
   useRefreshOnShow();
   const practice = mode === "practice";
   const [savingKey, startKeyChange] = useTransition();
   const [keyError, setKeyError] = useState<string | null>(null);
-  const [items, setOptimisticKey] = useOptimistic(setlist.items, (items, { itemId, key }: { itemId: string; key: string }) =>
-    items.map((item) => (item.id === itemId ? { ...item, performanceKey: key } : item)),
+  const [items, setOptimisticKey] = useOptimistic(setlist.items, (items, change: { itemId: string; key: string; selectedSheetId?: string }) =>
+    items.map((item) => (item.id === change.itemId ? {
+      ...item,
+      performanceKey: change.key,
+      selectedSheetId: change.selectedSheetId ?? item.selectedSheetId,
+    } : item)),
   );
   const [selectedIndex, setSelectedIndex] = useState(0);
   const lastSongIndex = Math.max(items.length - 1, 0);
   const songIndex = Math.min(selectedIndex, lastSongIndex);
   const current = items[songIndex];
+  const selectedSheet = current?.sheets.find((sheet) => sheet.id === current.selectedSheetId);
   const practiceVideo = practice && current ? youtubeHref(current.youtubeUrl) : null;
+
+  function changeSheet(sheetId: string) {
+    if (!current) return;
+    const sheet = current.sheets.find((sheet) => sheet.id === sheetId);
+    if (!sheet) return;
+    const key = sheetKind(sheet.mime) === "image" && sheet.sheetKey ? sheet.sheetKey : current.performanceKey;
+    setKeyError(null);
+    startKeyChange(async () => {
+      setOptimisticKey({ itemId: current.id, key, selectedSheetId: sheetId });
+      try {
+        const result = await setItemSheet(current.id, sheetId);
+        if (!result.ok) setKeyError(result.message);
+      } catch {
+        setKeyError("악보 선택을 저장하지 못했습니다.");
+      }
+    });
+  }
 
   const moveSong = useCallback((direction: -1 | 1) => {
     setSelectedIndex((index) => Math.min(Math.max(Math.min(index, lastSongIndex) + direction, 0), lastSongIndex));
@@ -230,6 +211,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
               {current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
               {practice ? (
                 <div className="mt-3 space-y-2">
+                  <SheetSelector sheets={current.sheets} value={current.selectedSheetId} onChange={changeSheet} disabled={savingKey} />
                   <div className="flex flex-wrap items-start gap-2">
                     <KeyStepper
                       value={current.performanceKey}
@@ -247,21 +229,13 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
                       </a>
                     ) : null}
                   </div>
-                  <p role="status" className="text-sm text-muted">{savingKey ? "키 저장 중…" : "키 변경은 콘티에 저장됩니다."}</p>
+                  <p role="status" className="text-sm text-muted">{savingKey ? "저장 중…" : "악보 선택과 연주 키는 콘티에 저장됩니다."}</p>
                   {keyError ? <p role="alert" className="text-sm text-danger">{keyError}</p> : null}
                 </div>
               ) : null}
+              {!practice && selectedSheet && <p className="mt-2 text-sm text-muted">{sheetOptionLabel(selectedSheet)}</p>}
             </div>
-            {current.hasScore ? (
-              <ScoreView songId={current.songId} fromKey={current.originalKey} toKey={current.performanceKey} />
-            ) : (
-              <SheetStage
-                key={current.id}
-                sheets={current.sheets}
-                preferredKey={current.performanceKey}
-                fallbackKey={current.originalKey}
-              />
-            )}
+            <SelectedSheet sheet={selectedSheet} performanceKey={current.performanceKey} />
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button

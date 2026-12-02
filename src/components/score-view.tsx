@@ -17,12 +17,14 @@ function fitScoreToWidth(host: HTMLDivElement) {
   host.style.minWidth = "";
 }
 
-export function ScoreView({ songId, fromKey, toKey }: { songId: string; fromKey: string; toKey: string }) {
+export function ScoreView({ songId, sheetId, fromKey, toKey }: { songId: string; sheetId?: string; fromKey: string; toKey: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const xmlRef = useRef<{ songId: string; xml: string } | null>(null);
   const [pending, setPending] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const delta = signedSemitoneDelta(fromKey, toKey);
+  const sourceId = sheetId ?? songId;
+  const sourceUrl = sheetId ? `/api/sheets/${sheetId}` : `/api/scores/${songId}`;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -33,12 +35,13 @@ export function ScoreView({ songId, fromKey, toKey }: { songId: string; fromKey:
     setError(null);
 
     (async () => {
-      let xml = xmlRef.current?.songId === songId ? xmlRef.current.xml : "";
+      let xml = xmlRef.current?.songId === sourceId ? xmlRef.current.xml : "";
       if (!xml) {
-        const response = await fetch(`/api/scores/${songId}`);
+        const response = await fetch(sourceUrl);
         if (!response.ok) throw new Error("missing");
         xml = await response.text();
-        xmlRef.current = { songId, xml };
+        if (cancelled) return;
+        xmlRef.current = { songId: sourceId, xml };
       }
       if (cancelled) return;
       const { OpenSheetMusicDisplay, TransposeCalculator } = await import("opensheetmusicdisplay");
@@ -62,8 +65,9 @@ export function ScoreView({ songId, fromKey, toKey }: { songId: string; fromKey:
       osmd.render();
       if (followXmlBreaks) fitScoreToWidth(host);
       if (!cancelled) setPending(false);
-    })().catch(() => {
+    })().catch((cause: unknown) => {
       if (cancelled) return;
+      console.error("Score preview failed", cause);
       setPending(false);
       setError("악보를 그리지 못했습니다.");
     });
@@ -73,7 +77,7 @@ export function ScoreView({ songId, fromKey, toKey }: { songId: string; fromKey:
       display?.clear();
       host.replaceChildren();
     };
-  }, [songId, delta]);
+  }, [sourceId, sourceUrl, delta]);
 
   return (
     <div className="min-h-[50vh] overflow-x-hidden border border-line bg-white">

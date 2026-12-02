@@ -121,6 +121,51 @@ afterEach(() => {
 });
 
 describe("loadCatalog", () => {
+  it("syncs named image and interactive sheets with stable IDs after a rename", () => {
+    const root = tempRoot();
+    const sheets = [
+      { type: "image", name: "건반용", key: "G", file: "G/lead.png" },
+      { type: "interactive", name: "멜로디", key: "E", file: "melody.musicxml" },
+    ];
+    const files = { "G/lead.png": PNG, "melody.musicxml": Buffer.from("<score-partwise />") };
+    writeSong(root, "named", baseSong({ sheets }), files);
+    const loaded = loadCatalog(root);
+    assert.deepEqual(loaded.issues, []);
+    assert.deepEqual(loaded.songs[0].sheets.map((sheet) => [sheet.label, sheet.key]), [["건반용", "G"], ["멜로디", "E"]]);
+    const db = openDb();
+    syncSheetCatalog(db, root, () => {});
+    const before = db.prepare("SELECT id FROM sheets ORDER BY catalog_file").all();
+    sheets[0].name = "건반 편곡";
+    writeSong(root, "named", baseSong({ sheets }), files);
+    syncSheetCatalog(db, root, () => {});
+    assert.deepEqual(db.prepare("SELECT id FROM sheets ORDER BY catalog_file").all(), before);
+    assert.equal((db.prepare("SELECT label FROM sheets WHERE catalog_file = 'G/lead.png'").get() as { label: string }).label, "건반 편곡");
+    db.close();
+  });
+
+  it("requires names, keys, supported types, safe paths, and valid XML in named sheets", () => {
+    const root = tempRoot();
+    const sheet = { type: "interactive", name: "멜로디", key: "G", file: "score.musicxml" };
+    for (const override of [{ name: "" }, { key: "" }, { type: "pdf" }, { file: "../score.musicxml" }]) {
+      writeSong(root, "invalid", baseSong({ sheets: [{ ...sheet, ...override }] }), { "score.musicxml": Buffer.from("<score-partwise />") });
+      assert.equal(loadCatalog(root).songs.length, 0);
+    }
+    writeSong(root, "invalid", baseSong({ sheets: [sheet] }), { "score.musicxml": Buffer.from("<score-partwise><part></score-partwise>") });
+    assert.equal(loadCatalog(root).songs.length, 0);
+  });
+
+  it("accepts legacy score configuration with an explicit name and source key", () => {
+    const root = tempRoot();
+    writeSong(root, "score", baseSong({ sheets: [], score: { name: "다른 편곡", key: "E", file: "score.musicxml" } }),
+      { "score.musicxml": Buffer.from("<score-partwise />") });
+    const db = openDb();
+    syncSheetCatalog(db, root, () => {});
+    const sheet = db.prepare("SELECT label, sheet_key AS sheetKey FROM sheets").get() as { label: string; sheetKey: string };
+    assert.equal(sheet.label, "다른 편곡");
+    assert.equal(sheet.sheetKey, "E");
+    db.close();
+  });
+
   it("keeps a tempo written in song.json and rejects an unknown one", () => {
     const root = tempRoot();
     writeSong(root, "slow", baseSong({ categories: { tempo: "느린곡" } }));
@@ -240,7 +285,7 @@ describe("scaffoldSheetSong", () => {
     assert.deepEqual(again, { ok: false, message: DUPLICATE_TITLE_MESSAGE });
     if (created.ok) {
       const song = JSON.parse(fs.readFileSync(path.join(root, created.slug, "song.json"), "utf8")) as { sheets: unknown };
-      assert.deepEqual(song.sheets, {});
+      assert.deepEqual(song.sheets, []);
     }
   });
 });

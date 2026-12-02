@@ -11,12 +11,15 @@ import {
   setItemFlow,
   setItemKey,
   setItemNotes,
+  setItemSheet,
   setSetlistAssignment,
   updateSetlistMeta,
 } from "@/actions/setlists";
 import { Button, ButtonLink } from "@/components/button";
 import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
+import { SheetSelector } from "@/components/sheet-selector";
+import { SelectedSheet } from "@/components/selected-sheet";
 import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
@@ -68,6 +71,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const [notes, setNotes] = useState(setlist.notes);
   const [songId, setSongId] = useState(songs[0]?.id ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
+  const [openPreviews, setOpenPreviews] = useState<Record<string, boolean>>({});
   const playlistHref = youtubePlaylistHref(items.map((item) => item.youtubeUrl));
   const missingVideos = items.filter((item) => !youtubeVideoId(item.youtubeUrl)).length;
 
@@ -298,6 +302,22 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   enqueue(() => setItemKey(item.id, key));
                 }}
               />
+            </div>
+            <div className="mt-4 space-y-3">
+              <SheetSelector sheets={item.sheets} value={item.selectedSheetId} onChange={(sheetId) => {
+                enqueue(async () => {
+                  const result = await setItemSheet(item.id, sheetId);
+                  if (result.ok) commit(itemsRef.current.map((entry) => entry.id === item.id ? { ...entry, ...result.data } : entry));
+                  return result;
+                });
+              }} />
+              <details onToggle={(event) => {
+                const open = event.currentTarget.open;
+                setOpenPreviews((current) => ({ ...current, [item.id]: open }));
+              }}>
+                <summary className="cursor-pointer py-2 text-sm text-muted">선택한 악보 미리보기</summary>
+                {openPreviews[item.id] && <SelectedSheet sheet={item.sheets.find((sheet) => sheet.id === item.selectedSheetId)} performanceKey={item.performanceKey} />}
+              </details>
             </div>
             <div className="mt-4">
               <h3 className="text-sm font-semibold">순서</h3>

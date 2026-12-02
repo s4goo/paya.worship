@@ -6,6 +6,7 @@ import { emptyCategories, normalizeCategories } from "@/lib/song-categories";
 import { formatISODate } from "@/lib/format";
 import { readParts, type LegacySection } from "@/lib/parts";
 import { readSetlistAssignments } from "@/lib/setlist-assignments";
+import { defaultSheetId, sheetKind } from "@/lib/sheet-selection";
 import type {
   HomeBoard,
   SetlistDetail,
@@ -186,7 +187,7 @@ export async function getSong(id: string): Promise<SongDetail | null> {
     updatedAt: integer(row.updatedAt),
     fixed: text(row.catalogSlug).length > 0,
     categories: categoriesOf(row.categories),
-    hasScore: text(row.scoreFile).length > 0,
+    hasScore: sheets.some((sheet) => sheetKind(text(sheet.mime)) === "interactive"),
     sheets: sheets.map(mapSheet),
   };
 }
@@ -304,6 +305,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
         setlist_items.song_id AS songId,
         setlist_items.sort_order AS sortOrder,
         setlist_items.performance_key AS performanceKey,
+        setlist_items.selected_sheet_id AS selectedSheetId,
         setlist_items.flow AS itemFlow,
         setlist_items.notes AS notes,
         songs.title AS songTitle,
@@ -353,6 +355,9 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
       songId: text(item.songId),
       sortOrder: integer(item.sortOrder),
       performanceKey: text(item.performanceKey),
+      selectedSheetId: item.selectedSheetId == null
+        ? defaultSheetId(sheetsBySong.get(text(item.songId)) ?? [], text(item.performanceKey))
+        : text(item.selectedSheetId),
       flow: item.itemFlow == null ? songFlow : readParts(jsonValue(item.itemFlow), legacy),
       notes: text(item.notes),
       songTitle: text(item.songTitle),
@@ -360,7 +365,7 @@ export async function getSetlist(id: string): Promise<SetlistDetail | null> {
       originalKey: text(item.originalKey),
       youtubeUrl: text(item.youtubeUrl),
       songFlow,
-      hasScore: text(item.scoreFile).length > 0,
+      hasScore: (sheetsBySong.get(text(item.songId)) ?? []).some((sheet) => sheetKind(sheet.mime) === "interactive"),
       sheets: sheetsBySong.get(text(item.songId)) ?? [],
     };
   });

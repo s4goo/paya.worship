@@ -2,178 +2,158 @@
 
 import { useState, type FormEvent } from "react";
 import { deleteSheet, updateSheetMeta, uploadSheet } from "@/actions/sheets";
+import { Button } from "@/components/button";
 import { KeyStepper } from "@/components/key-stepper";
-import { ScoreView } from "@/components/score-view";
-import { SheetKeyBar } from "@/components/sheet-key-bar";
-import { defaultSheetKey, sheetKeyOptions, sheetsForKey } from "@/lib/sheet-keys";
+import { SelectedSheet } from "@/components/selected-sheet";
+import { SheetSelector } from "@/components/sheet-selector";
+import { defaultSheetId, sheetKind, type SheetKind } from "@/lib/sheet-selection";
 import { MAJOR_KEYS, MINOR_KEYS } from "@/lib/transpose";
 import type { Sheet } from "@/lib/types";
-import { Button } from "@/components/button";
 
-export function SheetPanel({
-  songId,
-  sheets,
-  originalKey,
-  hasScore = false,
-  fixed = false,
-}: {
-  songId: string;
-  sheets: Sheet[];
-  originalKey: string;
-  hasScore?: boolean;
-  fixed?: boolean;
+function SheetKeyInput({ value }: { value: string }) {
+  return (
+    <label className="block text-sm">
+      <span className="mb-1 block text-muted">악보 키</span>
+      <select name="sheetKey" required className="field" defaultValue={value}>
+        <option value="" disabled>키 선택</option>
+        {[...MAJOR_KEYS, ...MINOR_KEYS].map((key) => <option key={key} value={key}>{key}</option>)}
+      </select>
+    </label>
+  );
+}
+
+export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
+  songId: string; sheets: Sheet[]; originalKey: string; hasScore?: boolean; fixed?: boolean;
 }) {
   const [items, setItems] = useState(sheets);
+  const [previousSheets, setPreviousSheets] = useState(sheets);
+  const [kind, setKind] = useState<SheetKind>("image");
+  const [selectedId, setSelectedId] = useState<string | null>(defaultSheetId(sheets, originalKey));
   const [previewKey, setPreviewKey] = useState(originalKey);
-  const [pickedKey, setPickedKey] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const keys = sheetKeyOptions(items);
-  const activeKey = pickedKey ?? defaultSheetKey(items, originalKey, originalKey);
-  const visible = sheetsForKey(items, activeKey);
+  const selected = items.find((sheet) => sheet.id === selectedId);
+  if (previousSheets !== sheets) {
+    setPreviousSheets(sheets);
+    setItems(sheets);
+  }
 
   async function onUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     setPending(true);
-    const result = await uploadSheet(new FormData(form));
-    setPending(false);
-    if (!result.ok) {
-      setMessage(result.message);
-      return;
-    }
-    form.reset();
-    setItems((current) => [...current, result.data]);
-    setPickedKey(result.data.sheetKey);
-    setOpenId(result.data.id);
     setMessage(null);
+    try {
+      const result = await uploadSheet(new FormData(form));
+      if (!result.ok) { setMessage(result.message); return; }
+      form.reset();
+      setKind("image");
+      setItems((current) => [...current.filter((sheet) => sheet.id !== result.data.id), result.data]);
+      setSelectedId(result.data.id);
+      setPreviewKey(result.data.sheetKey);
+    } catch {
+      setMessage("악보를 올리지 못했습니다. 다시 시도해 주세요.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function saveMeta(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected) return;
+    const data = new FormData(event.currentTarget);
+    const label = String(data.get("label") ?? "").trim();
+    const sheetKey = String(data.get("sheetKey") ?? "").trim();
+    setPending(true);
+    try {
+      const result = await updateSheetMeta(selected.id, label, sheetKey);
+      if (!result.ok) { setMessage(result.message); return; }
+      setItems((current) => current.map((sheet) => sheet.id === selected.id ? { ...sheet, label, sheetKey } : sheet));
+      setPreviewKey(sheetKey);
+      setMessage("악보 정보를 저장했습니다.");
+    } catch {
+      setMessage("악보 정보를 저장하지 못했습니다.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function remove() {
+    if (!selected || !window.confirm("이 악보를 삭제합니다.")) return;
+    setPending(true);
+    try {
+      const result = await deleteSheet(selected.id);
+      if (!result.ok) { setMessage(result.message); return; }
+      setItems((current) => current.filter((sheet) => sheet.id !== selected.id));
+      setSelectedId(null);
+    } catch {
+      setMessage("악보를 삭제하지 못했습니다.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
-    <section className="border-t border-line pt-6">
+    <section className="space-y-4 border-t border-line pt-6">
       <h2 className="text-lg font-semibold">악보</h2>
-      <p className="mt-1 text-sm text-muted">
-        {fixed
-          ? "기본 키 악보를 보여 줍니다. 다른 키 악보는 sheets 폴더에 두고, 키를 눌러 볼 수 있습니다."
-          : "악보 이미지를 올리면 이 곡에 붙어 있습니다. 키를 적으면 그 키의 악보로 둡니다."}
-      </p>
-
-      {fixed ? null : (
-      <form onSubmit={onUpload} className="mt-4 grid gap-3 desktop:grid-cols-[minmax(0,1fr)_10rem_auto] desktop:items-end">
-        <input type="hidden" name="songId" value={songId} />
-        <label className="block text-sm">
-          <span className="mb-1 block text-muted">이미지</span>
-          <input name="file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required className="block w-full text-sm" />
-        </label>
-        <label className="block text-sm">
-          <span className="mb-1 block text-muted">악보 키</span>
-          <select name="sheetKey" className="field" defaultValue="">
-            <option value="">없음</option>
-            {MAJOR_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-            {MINOR_KEYS.map((key) => (
-              <option key={key} value={key}>
-                {key}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button type="submit" disabled={pending} className="w-full desktop:w-auto">
-          {pending ? "올리는 중" : "올리기"}
-        </Button>
-      </form>
+      <p className="text-sm text-muted">이미지는 등록한 원본을 보여 줍니다. 인터랙티브 악보는 MusicXML의 음표와 코드를 연주 키에 맞춰 그립니다.</p>
+      {!fixed && (
+        <form onSubmit={onUpload}>
+          <input type="hidden" name="songId" value={songId} />
+          <fieldset disabled={pending} className="grid gap-3 wide:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block text-muted">악보 종류</span>
+              <select name="kind" className="field" value={kind} onChange={(event) => setKind(event.target.value as SheetKind)}>
+                <option value="image">이미지 악보</option>
+                <option value="interactive">인터랙티브 악보 (MusicXML)</option>
+              </select>
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block text-muted">악보 이름</span>
+              <input name="label" className="field" required maxLength={80} placeholder="예: 건반용, 멜로디 악보" />
+            </label>
+            <SheetKeyInput value="" />
+            <label className="block text-sm">
+              <span className="mb-1 block text-muted">{kind === "image" ? "이미지 파일 (20MB 이하)" : "MusicXML 파일 (2MB 이하)"}</span>
+              <input key={kind} name="file" type="file" required className="block w-full text-sm" accept={kind === "image" ? "image/png,image/jpeg,image/webp,image/gif" : ".musicxml,.xml"} />
+            </label>
+            <p className="text-sm text-muted wide:col-span-2">악보 키에는 파일에 적힌 기준 키를 지정해 주세요.</p>
+            <Button type="submit" className="justify-self-start">{pending ? "처리 중…" : "악보 올리기"}</Button>
+          </fieldset>
+        </form>
       )}
-      {message ? <p className="mt-3 text-sm text-danger">{message}</p> : null}
-      {hasScore ? (
-        <div className="mt-4 space-y-3">
-          <KeyStepper value={previewKey} referenceKey={originalKey} onChange={setPreviewKey} />
-          <p className="text-sm text-muted">MusicXML 악보입니다. 키를 바꾸면 음표와 코드가 같이 바뀝니다. 이 미리보기는 저장되지 않습니다.</p>
-          <ScoreView songId={songId} fromKey={originalKey} toKey={previewKey} />
-        </div>
-      ) : null}
-      <div className="mt-4">
-        <SheetKeyBar keys={keys} selected={activeKey} onSelect={setPickedKey} />
-      </div>
-
-      <ul className="mt-5 space-y-3">
-        {items.length === 0 && !hasScore ? <li className="text-sm text-muted">아직 올린 악보가 없습니다.</li> : null}
-        {hasScore && items.length > 0 ? <li className="text-sm text-muted">키별 이미지</li> : null}
-        {items.length > 0 && visible.length === 0 ? <li className="text-sm text-muted">이 키의 악보는 아직 없습니다.</li> : null}
-        {visible.map((sheet) => {
-          const open = openId === sheet.id;
-          const image = sheet.mime.startsWith("image/");
-          return (
-            <li key={sheet.id} className="border-t border-line py-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-semibold">{sheet.label || sheet.originalName}</p>
-                  {sheet.sheetKey ? <p className="text-sm text-muted">{sheet.sheetKey}</p> : null}
+      {message && <p role="status" className="text-sm text-muted">{message}</p>}
+      <SheetSelector sheets={items} value={selectedId} disabled={pending} onChange={(id) => {
+        setSelectedId(id);
+        setPreviewKey(items.find((sheet) => sheet.id === id)?.sheetKey || originalKey);
+        setMessage(null);
+      }} />
+      {selected && (
+        <>
+          {!fixed && (
+            <form key={selected.id + selected.label + selected.sheetKey} onSubmit={saveMeta}>
+              <fieldset disabled={pending} className="grid gap-3 wide:grid-cols-2">
+                <label className="block text-sm">
+                  <span className="mb-1 block text-muted">악보 이름</span>
+                  <input name="label" defaultValue={selected.label} className="field" required maxLength={80} />
+                </label>
+                <SheetKeyInput value={selected.sheetKey} />
+                <div className="flex gap-2">
+                  <Button type="submit" tone="ghost">악보 정보 저장</Button>
+                  <Button tone="danger" onClick={remove}>삭제</Button>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button tone="ghost" onClick={() => setOpenId(open ? null : sheet.id)}>
-                    {open ? "접기" : "보기"}
-                  </Button>
-                  <a className="inline-flex items-center border border-line px-3 py-2 text-sm font-semibold hover:bg-wash" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
-                    새 탭
-                  </a>
-                  {fixed ? null : (
-                    <Button
-                      tone="danger"
-                      onClick={async () => {
-                        if (!window.confirm("이 악보 파일을 삭제합니다.")) return;
-                        const result = await deleteSheet(sheet.id);
-                        if (!result.ok) {
-                          setMessage(result.message);
-                          return;
-                        }
-                        setItems((current) => current.filter((item) => item.id !== sheet.id));
-                        if (openId === sheet.id) setOpenId(null);
-                      }}
-                    >
-                      삭제
-                    </Button>
-                  )}
-                </div>
-              </div>
-              {fixed ? null : (
-              <div className="mt-3 max-w-xs">
-                <input
-                  className="field"
-                  aria-label="악보 키"
-                  placeholder="악보에 적힌 키"
-                  defaultValue={sheet.sheetKey}
-                  onBlur={async (event) => {
-                    const sheetKey = event.target.value;
-                    const result = await updateSheetMeta(sheet.id, sheet.label, sheetKey);
-                    if (!result.ok) {
-                      setMessage(result.message);
-                      event.target.value = sheet.sheetKey;
-                      return;
-                    }
-                    setItems((current) => current.map((item) => (item.id === sheet.id ? { ...item, sheetKey: sheetKey.trim() } : item)));
-                  }}
-                />
-              </div>
-              )}
-              {open ? (
-                <div className="mt-3 overflow-hidden border border-line bg-sheet">
-                  {image ? (
-                    // Sheet files are local uploads, not remote images with a known size.
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={`/api/sheets/${sheet.id}`} alt={sheet.originalName} className="max-h-[40rem] w-full object-contain" />
-                  ) : (
-                    <iframe title={sheet.originalName} src={`/api/sheets/${sheet.id}`} className="h-80 w-full desktop:h-[36rem]" />
-                  )}
-                </div>
-              ) : null}
-            </li>
-          );
-        })}
-      </ul>
+              </fieldset>
+            </form>
+          )}
+          {sheetKind(selected.mime) === "interactive" && (
+            <div className="space-y-2">
+              <KeyStepper value={previewKey} referenceKey={selected.sheetKey} onChange={setPreviewKey} />
+              <p className="text-sm text-muted">미리보기 키</p>
+            </div>
+          )}
+          <SelectedSheet sheet={selected} performanceKey={previewKey} />
+        </>
+      )}
     </section>
   );
 }
