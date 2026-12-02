@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 
 const links = [
@@ -10,31 +10,40 @@ const links = [
   { href: "/songs", label: "곡" },
 ];
 
-export function AppHeader({ version, menuOpen }: { version: string; menuOpen: boolean }) {
+export function AppHeader({ version }: { version: string }) {
   const pathname = usePathname();
   const navRef = useRef<HTMLElement>(null);
-  const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
-  const [barReady, setBarReady] = useState(false);
+  const [bar, setBar] = useState<CSSProperties>();
 
   useLayoutEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>("[aria-current='page']");
     if (!nav || !current) return;
-    setBar({ top: current.offsetTop, height: current.offsetHeight });
-    setBarReady(true);
+    function positionBar(link: HTMLElement) {
+      setBar({
+        "--tab-top": `${link.offsetTop}px`,
+        "--tab-height": `${link.offsetHeight}px`,
+        "--tab-left": `${link.offsetLeft}px`,
+        "--tab-width": `${link.offsetWidth}px`,
+      } as CSSProperties);
+    }
+    positionBar(current);
+    const observer = new ResizeObserver(() => positionBar(current));
+    observer.observe(nav);
+    return () => observer.disconnect();
   }, [pathname]);
 
   return (
-    <header className="app-menu sticky top-0 z-30 border-b border-line bg-sheet tablet:static desktop:sticky desktop:top-0 desktop:z-auto desktop:overflow-hidden desktop:border-b-0 desktop:bg-menu">
+    <header className="app-menu sticky top-0 z-30 border-b border-line bg-sheet tablet:bg-menu desktop:z-auto desktop:overflow-hidden desktop:border-b-0 desktop:bg-menu">
       <div className="app-menu-content px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:border-r desktop:border-line desktop:px-4 desktop:py-6">
         <Link href="/" className="desk-brand flex min-w-0 items-baseline gap-2 desktop:block">
           <span className="text-lg font-bold tablet:text-2xl">PAYA </span>
           <span className="text-sm text-muted">Praise God</span>
         </Link>
-        <div id="desk-nav" className="desk-nav" inert={!menuOpen}>
+        <div id="desk-nav" className="desk-nav">
           <div>
-            <nav ref={navRef} className="relative flex gap-1 pt-2 tablet:grid tablet:grid-cols-3 tablet:gap-2 tablet:pt-4 desktop:flex desktop:flex-col desktop:gap-0 desktop:pt-8" aria-label="주요">
-              <span className={`desk-tab-bar ${barReady ? "is-ready" : ""}`} style={bar ? { top: bar.top, height: bar.height } : undefined} />
+            <nav ref={navRef} className="relative flex gap-1 pt-2 tablet:pt-0 desktop:flex-col desktop:gap-0 desktop:pt-8" aria-label="주요">
+              <span aria-hidden="true" className="desk-tab-bar" style={bar} hidden={!bar} />
               {links.map((link) => {
                 const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
                 return (

@@ -97,19 +97,6 @@ html[data-device="phone"] nav[aria-label="주요"] a[aria-current="page"] {
   color: var(--ink);
 }
 
-html[data-device="tablet"] nav[aria-label="주요"] a {
-  justify-content: center;
-  min-height: 3rem;
-  border: 1px solid var(--line);
-  background: var(--sheet);
-}
-
-html[data-device="tablet"] nav[aria-label="주요"] a[aria-current="page"] {
-  border-color: var(--ink);
-  background: var(--wash);
-  color: var(--ink);
-}
-
 html[data-device="desktop"] nav[aria-label="주요"] a {
   justify-content: flex-start;
   background: transparent;
@@ -119,17 +106,29 @@ html[data-device="desktop"] nav[aria-label="주요"] a {
   display: none;
 }
 
-html[data-device="desktop"] .desk-tab-bar {
+html:is([data-device="desktop"], [data-device="tablet"]) .desk-tab-bar:not([hidden]) {
   display: block;
   position: absolute;
-  left: 0;
-  width: 2px;
   background: var(--ink);
   pointer-events: none;
+  transition-duration: 0.45s;
+  transition-timing-function: cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
-html[data-device="desktop"] .desk-tab-bar.is-ready {
-  transition: top 0.45s cubic-bezier(0.34, 1.45, 0.64, 1), height 0.45s cubic-bezier(0.34, 1.45, 0.64, 1);
+html[data-device="desktop"] .desk-tab-bar {
+  top: var(--tab-top);
+  left: 0;
+  width: 2px;
+  height: var(--tab-height);
+  transition-property: top, height;
+}
+
+html[data-device="tablet"] .desk-tab-bar {
+  bottom: 0;
+  left: var(--tab-left);
+  width: var(--tab-width);
+  height: 2px;
+  transition-property: left, width;
 }
 
 html[data-device="desktop"] .desktop\:bg-menu {
@@ -152,7 +151,8 @@ html[data-device="desktop"] .desktop\:bg-stage {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 240ms ease, opacity 180ms ease;
+  visibility: hidden;
+  transition: grid-template-rows 240ms ease, opacity 180ms ease, visibility 0s 240ms;
 }
 
 .desk-nav > div {
@@ -163,6 +163,8 @@ html[data-device="desktop"] .desktop\:bg-stage {
 .desk-shell.is-open .desk-nav {
   grid-template-rows: 1fr;
   opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
 }
 
 .menu-toggle-icon,
@@ -203,6 +205,38 @@ html[data-device="desktop"] .desktop\:bg-stage {
   font-size: 10px;
   line-height: 1;
   pointer-events: none;
+}
+
+html[data-device="tablet"] .app-menu-content {
+  display: grid;
+  grid-template-areas: "brand nav" "version nav";
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1rem;
+  align-items: center;
+}
+
+html[data-device="tablet"] .desk-brand {
+  grid-area: brand;
+}
+
+html[data-device="tablet"] .app-version {
+  grid-area: version;
+}
+
+html[data-device="tablet"] .desk-nav {
+  grid-area: nav;
+  display: block;
+  opacity: 1;
+  visibility: visible;
+  transition: none;
+}
+
+html[data-device="tablet"] .desk-nav > div {
+  overflow: visible;
+}
+
+html[data-device="tablet"] .menu-toggle {
+  display: none;
 }
 
 html[data-device="desktop"] .app-menu {
@@ -248,7 +282,7 @@ html[data-device="desktop"] .desk-shell:not(.is-open) .app-menu {
   .menu-toggle-icon,
   .menu-toggle-icon::before,
   .menu-toggle-icon::after,
-  .desk-tab-bar {
+  html:is([data-device="desktop"], [data-device="tablet"]) .desk-tab-bar:not([hidden]) {
     transition: none;
   }
 }

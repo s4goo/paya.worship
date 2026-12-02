@@ -200,12 +200,6 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
           />
         </label>
         {assignmentField("leader", "인도자")}
-        <section aria-labelledby="setlist-sessions" className="border-t border-line pt-4 wide:col-span-2">
-          <h2 id="setlist-sessions" className="text-lg font-semibold">세션</h2>
-          <div className="mt-3 grid grid-cols-2 gap-4 wide:grid-cols-3">
-            {SETLIST_SESSION_ROLES.map(({ id, label }) => assignmentField(id, label))}
-          </div>
-        </section>
         <label className="block wide:col-span-2">
           <span className="mb-1 block text-sm text-muted">메모</span>
           <textarea
@@ -215,6 +209,13 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             onBlur={() => enqueue(() => updateSetlistMeta(meta()))}
           />
         </label>
+        <section aria-labelledby="setlist-sessions" className="border-t border-line pt-4 wide:col-span-2">
+          <h2 id="setlist-sessions" className="text-lg font-semibold">세션</h2>
+          <div className="mt-3 grid grid-cols-2 gap-4 wide:grid-cols-3">
+            {SETLIST_SESSION_ROLES.map(({ id, label }) => assignmentField(id, label))}
+          </div>
+        </section>
+
       </section>
 
       <section className="border-t border-line pt-5">
