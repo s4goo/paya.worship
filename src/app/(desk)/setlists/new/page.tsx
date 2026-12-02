@@ -3,7 +3,7 @@ import { createSetlist } from "@/actions/setlists";
 import { Button } from "@/components/button";
 import { PageFallback } from "@/components/page-fallback";
 import { PageHeader } from "@/components/page-header";
-import { SERVICE_LABELS } from "@/lib/sections";
+import { ServiceLabelField } from "@/components/service-label-field";
 import { todayISODate } from "@/lib/queries";
 
 export const metadata = { title: "새 콘티" };
@@ -26,15 +26,7 @@ async function NewSetlistForm() {
           <span className="mb-1 block text-sm text-muted">날짜</span>
           <input name="serviceDate" type="date" required defaultValue={today} className="field" />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">예배</span>
-          <input name="serviceLabel" list="service-labels" defaultValue="주일 1부" required className="field" />
-          <datalist id="service-labels">
-            {SERVICE_LABELS.map((label) => (
-              <option key={label} value={label} />
-            ))}
-          </datalist>
-        </label>
+        <ServiceLabelField />
         <label className="block">
           <span className="mb-1 block text-sm text-muted">제목</span>
           <input name="title" className="field" placeholder="비우면 날짜와 예배 이름으로 만듭니다" />

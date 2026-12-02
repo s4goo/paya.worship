@@ -71,6 +71,127 @@ textarea.field {
   line-height: 1.65;
 }
 
+.dropdown {
+  position: relative;
+  min-width: 0;
+}
+
+.dropdown-trigger,
+.dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 44px;
+  text-align: left;
+}
+
+.dropdown-trigger:enabled,
+.dropdown-option {
+  cursor: pointer;
+}
+
+.dropdown-trigger:enabled:hover,
+.dropdown-trigger[aria-expanded="true"] {
+  border-color: var(--muted);
+}
+
+.dropdown-trigger:disabled {
+  background: var(--stage);
+  color: var(--muted);
+}
+
+.dropdown-chevron {
+  width: 0.45rem;
+  height: 0.45rem;
+  flex: none;
+  margin: 0 0.2rem 0.2rem;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.dropdown-trigger[aria-expanded="true"] .dropdown-chevron {
+  transform: translateY(0.2rem) rotate(225deg);
+}
+
+.dropdown-list {
+  position: absolute;
+  z-index: 30;
+  inset: auto 0;
+  top: calc(100% + 4px);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0.25rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--sheet);
+  box-shadow: 0 8px 20px rgb(27 30 35 / 10%);
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+
+.dropdown-list[data-open="false"] {
+  display: none;
+}
+
+.dropdown-list[data-side="above"] {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.dropdown-list:popover-open {
+  position: fixed;
+  inset: auto;
+  top: var(--dropdown-edge);
+  left: var(--dropdown-left);
+  width: var(--dropdown-width);
+}
+
+.dropdown-list:popover-open[data-side="above"] {
+  transform: translateY(-100%);
+}
+
+.dropdown-group {
+  padding: 0.35rem 0.75rem 0.15rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.dropdown-option {
+  border-left: 2px solid transparent;
+  padding: 0.45rem 0.625rem;
+}
+
+.dropdown-option[aria-selected="true"] {
+  border-left-color: var(--ink);
+  background: var(--stage);
+  font-weight: 600;
+}
+
+.dropdown-option[data-active="true"],
+.dropdown-option:hover {
+  background: var(--wash);
+}
+
+.dropdown-badge {
+  flex: none;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  background: rgb(63 71 82 / 10%);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dropdown-badge[data-tone="accent"] {
+  background: rgb(22 63 154 / 12%);
+  color: var(--chord);
+}
+
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

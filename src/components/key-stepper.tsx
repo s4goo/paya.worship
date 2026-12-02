@@ -1,6 +1,7 @@
 "use client";
 
-import { formatKeyShift, MAJOR_KEYS, MINOR_KEYS, stepKey } from "@/lib/transpose";
+import { KeyField } from "@/components/key-field";
+import { formatKeyShift, stepKey } from "@/lib/transpose";
 
 const stepButton =
   "flex h-12 w-12 shrink-0 items-center justify-center border border-ink bg-sheet text-2xl leading-none hover:bg-wash";
@@ -14,7 +15,6 @@ export function KeyStepper({
   onChange: (key: string) => void;
   referenceKey?: string;
 }) {
-  const known = new Set<string>([...MAJOR_KEYS, ...MINOR_KEYS]);
   const shift = referenceKey ? formatKeyShift(referenceKey, value) : null;
 
   return (
@@ -31,28 +31,7 @@ export function KeyStepper({
           +
         </button>
       </div>
-      <select
-        aria-label="키 직접 선택"
-        className="h-12 min-w-28 flex-1 border border-line bg-sheet px-2 text-sm wide:flex-none"
-        value={known.has(value) ? value : ""}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {!known.has(value) ? <option value={value}>{value}</option> : null}
-        <optgroup label="Major">
-          {MAJOR_KEYS.map((key) => (
-            <option key={key} value={key}>
-              {key}
-            </option>
-          ))}
-        </optgroup>
-        <optgroup label="Minor">
-          {MINOR_KEYS.map((key) => (
-            <option key={key} value={key}>
-              {key}
-            </option>
-          ))}
-        </optgroup>
-      </select>
+      <KeyField label="키 직접 선택" hideLabel className="min-w-28 flex-1 text-sm [&>button]:h-12 wide:flex-none" value={value} onChange={onChange} />
     </div>
   );
 }

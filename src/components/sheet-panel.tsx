@@ -3,24 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { deleteSheet, updateSheetMeta, uploadSheet } from "@/actions/sheets";
 import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
+import { KeyField } from "@/components/key-field";
 import { KeyStepper } from "@/components/key-stepper";
 import { SelectedSheet } from "@/components/selected-sheet";
 import { SheetSelector } from "@/components/sheet-selector";
 import { defaultSheetId, sheetKind, type SheetKind } from "@/lib/sheet-selection";
-import { MAJOR_KEYS, MINOR_KEYS } from "@/lib/transpose";
 import type { Sheet } from "@/lib/types";
-
-function SheetKeyInput({ value }: { value: string }) {
-  return (
-    <label className="block text-sm">
-      <span className="mb-1 block text-muted">악보 키</span>
-      <select name="sheetKey" required className="field" defaultValue={value}>
-        <option value="" disabled>키 선택</option>
-        {[...MAJOR_KEYS, ...MINOR_KEYS].map((key) => <option key={key} value={key}>{key}</option>)}
-      </select>
-    </label>
-  );
-}
 
 export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   songId: string; sheets: Sheet[]; originalKey: string; hasScore?: boolean; fixed?: boolean;
@@ -28,6 +17,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   const [items, setItems] = useState(sheets);
   const [previousSheets, setPreviousSheets] = useState(sheets);
   const [kind, setKind] = useState<SheetKind>("image");
+  const [uploadKey, setUploadKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(defaultSheetId(sheets, originalKey));
   const [previewKey, setPreviewKey] = useState(originalKey);
   const [message, setMessage] = useState<string | null>(null);
@@ -41,6 +31,10 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   async function onUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
+    if (!uploadKey) {
+      setMessage("악보 키를 지정해 주세요.");
+      return;
+    }
     setPending(true);
     setMessage(null);
     try {
@@ -48,6 +42,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
       if (!result.ok) { setMessage(result.message); return; }
       form.reset();
       setKind("image");
+      setUploadKey("");
       setItems((current) => [...current.filter((sheet) => sheet.id !== result.data.id), result.data]);
       setSelectedId(result.data.id);
       setPreviewKey(result.data.sheetKey);
@@ -64,6 +59,10 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
     const data = new FormData(event.currentTarget);
     const label = String(data.get("label") ?? "").trim();
     const sheetKey = String(data.get("sheetKey") ?? "").trim();
+    if (!sheetKey) {
+      setMessage("악보 키를 지정해 주세요.");
+      return;
+    }
     setPending(true);
     try {
       const result = await updateSheetMeta(selected.id, label, sheetKey);
@@ -101,18 +100,21 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
         <form onSubmit={onUpload}>
           <input type="hidden" name="songId" value={songId} />
           <fieldset disabled={pending} className="grid gap-3 wide:grid-cols-2">
-            <label className="block text-sm">
-              <span className="mb-1 block text-muted">악보 종류</span>
-              <select name="kind" className="field" value={kind} onChange={(event) => setKind(event.target.value as SheetKind)}>
-                <option value="image">이미지 악보</option>
-                <option value="interactive">인터랙티브 악보 (MusicXML)</option>
-              </select>
-            </label>
+            <Dropdown
+              label="악보 종류"
+              name="kind"
+              value={kind}
+              onChange={(value) => setKind(value === "interactive" ? "interactive" : "image")}
+              options={[
+                { value: "image", label: "이미지 악보" },
+                { value: "interactive", label: "인터랙티브 악보 (MusicXML)" },
+              ]}
+            />
             <label className="block text-sm">
               <span className="mb-1 block text-muted">악보 이름</span>
               <input name="label" className="field" required maxLength={80} placeholder="예: 건반용, 멜로디 악보" />
             </label>
-            <SheetKeyInput value="" />
+            <KeyField label="악보 키" name="sheetKey" required value={uploadKey} onChange={setUploadKey} />
             <label className="block text-sm">
               <span className="mb-1 block text-muted">{kind === "image" ? "이미지 파일 (20MB 이하)" : "MusicXML 파일 (2MB 이하)"}</span>
               <input key={kind} name="file" type="file" required className="block w-full text-sm" accept={kind === "image" ? "image/png,image/jpeg,image/webp,image/gif" : ".musicxml,.xml"} />
@@ -137,7 +139,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
                   <span className="mb-1 block text-muted">악보 이름</span>
                   <input name="label" defaultValue={selected.label} className="field" required maxLength={80} />
                 </label>
-                <SheetKeyInput value={selected.sheetKey} />
+                <KeyField label="악보 키" name="sheetKey" required defaultValue={selected.sheetKey} />
                 <div className="flex gap-2">
                   <Button type="submit" tone="ghost">악보 정보 저장</Button>
                   <Button tone="danger" onClick={remove}>삭제</Button>

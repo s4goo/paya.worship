@@ -1,5 +1,6 @@
 import { createSong } from "@/actions/songs";
 import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { KeyField } from "@/components/key-field";
 import { PageHeader } from "@/components/page-header";
 import { SONG_CATEGORIES } from "@/lib/song-categories";
@@ -19,22 +20,14 @@ export default function NewSongPage() {
           <span className="mb-1 block text-sm text-muted">아티스트</span>
           <input name="artist" className="field" placeholder="선택" />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">원곡 키</span>
-          <KeyField id="original-key" name="originalKey" defaultValue="G" />
-        </label>
+        <KeyField label="원곡 키" name="originalKey" defaultValue="G" />
         {SONG_CATEGORIES.map((category) => (
-          <label key={category.id} className="block">
-            <span className="mb-1 block text-sm text-muted">{category.label}</span>
-            <select name={`category.${category.id}`} className="field" defaultValue="">
-              <option value="">없음</option>
-              {category.options.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Dropdown
+            key={category.id}
+            label={category.label}
+            name={`category.${category.id}`}
+            options={[{ value: "", label: "없음" }, ...category.options.map((option) => ({ value: option, label: option }))]}
+          />
         ))}
         <Button type="submit">곡 만들기</Button>
       </form>

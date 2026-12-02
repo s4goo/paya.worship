@@ -139,7 +139,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
-      if (target instanceof HTMLElement && (target.closest("dialog[open]") || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (target instanceof HTMLElement && target.closest('dialog[open], input, textarea, [role="combobox"]')) return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);

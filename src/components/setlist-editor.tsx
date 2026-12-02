@@ -16,6 +16,7 @@ import {
   updateSetlistMeta,
 } from "@/actions/setlists";
 import { Button, ButtonLink } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { SheetSelector } from "@/components/sheet-selector";
@@ -228,13 +229,14 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
           <p className="mt-2 text-sm text-muted">곡 라이브러리가 비어 있습니다.</p>
         ) : (
           <div className="mt-3 flex flex-col gap-2 wide:flex-row wide:items-center">
-            <select className="field min-w-0 wide:max-w-md wide:flex-1" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
-              {songs.map((song) => (
-                <option key={song.id} value={song.id}>
-                  {song.title}, {song.originalKey}
-                </option>
-              ))}
-            </select>
+            <Dropdown
+              label="추가할 곡"
+              hideLabel
+              className="wide:max-w-md wide:flex-1"
+              value={songId}
+              onChange={setSongId}
+              options={songs.map((song) => ({ value: song.id, label: `${song.title}, ${song.originalKey}` }))}
+            />
             <Button
               onClick={() => {
                 if (!songId) return;

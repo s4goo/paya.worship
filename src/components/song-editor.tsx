@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deleteSong, saveSong } from "@/actions/songs";
 import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { KeyField } from "@/components/key-field";
 import { SheetPanel } from "@/components/sheet-panel";
 import { SONG_CATEGORIES } from "@/lib/song-categories";
@@ -81,10 +82,7 @@ export function SongEditor({ song }: { song: SongDetail }) {
           <input className="field" value={draft.artist} readOnly={fixed} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
         </label>
         <div className="grid gap-4 wide:grid-cols-[12rem_minmax(0,1fr)_auto] wide:items-end">
-          <label className="block">
-            <span className="mb-1 block text-sm text-muted">원곡 키</span>
-            <KeyField value={draft.originalKey} disabled={fixed} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
-          </label>
+          <KeyField label="원곡 키" value={draft.originalKey} disabled={fixed} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
           <label className="block min-w-0">
             <span className="mb-1 block text-sm text-muted">유튜브</span>
             <input
@@ -111,22 +109,14 @@ export function SongEditor({ song }: { song: SongDetail }) {
         </div>
         <div className="grid gap-4 desktop:grid-cols-2">
           {SONG_CATEGORIES.map((category) => (
-            <label key={category.id} className="block">
-              <span className="mb-1 block text-sm text-muted">{category.label}</span>
-              <select
-                className="field"
-                disabled={fixed}
-                value={draft.categories[category.id] ?? ""}
-                onChange={(event) => setDraft({ ...draft, categories: { ...draft.categories, [category.id]: event.target.value } })}
-              >
-                <option value="">없음</option>
-                {category.options.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Dropdown
+              key={category.id}
+              label={category.label}
+              disabled={fixed}
+              value={draft.categories[category.id] ?? ""}
+              onChange={(value) => setDraft({ ...draft, categories: { ...draft.categories, [category.id]: value } })}
+              options={[{ value: "", label: "없음" }, ...category.options.map((option) => ({ value: option, label: option }))]}
+            />
           ))}
         </div>
         <label className="block">

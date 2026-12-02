@@ -5,6 +5,7 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, 
 import { arrayMove, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
+import { Dropdown } from "@/components/dropdown";
 import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, type Part } from "@/lib/parts";
 
 function SortablePart({ part, editingDraft, onUpdate, onRemove }: {
@@ -35,18 +36,20 @@ function SortablePart({ part, editingDraft, onUpdate, onRemove }: {
         </button>
         <div className="min-w-0 flex-1 border-x border-line px-3 py-3">
           {editingDraft ? (
-            <select
-              aria-label={`${label} 파트 변경`}
-              className="w-full font-semibold"
+            <Dropdown
+              label={`${label} 파트 변경`}
+              hideLabel
+              className="font-semibold"
               value={label}
-              onChange={(event) => {
-                const option = PART_OPTIONS.find(({ label }) => label === event.target.value);
+              onChange={(value) => {
+                const option = PART_OPTIONS.find(({ label }) => label === value);
                 if (option) onUpdate({ ...part, type: option.type, number: option.number });
               }}
-            >
-              {PART_OPTIONS.some((option) => option.label === label) ? null : <option>{label}</option>}
-              {PART_OPTIONS.map(({ label }) => <option key={label}>{label}</option>)}
-            </select>
+              options={[
+                ...(!PART_OPTIONS.some((option) => option.label === label) ? [{ value: label, label }] : []),
+                ...PART_OPTIONS.map(({ label }) => ({ value: label, label })),
+              ]}
+            />
           ) : <span className="block font-semibold">{label}</span>}
           {part.memo && draft === null ? <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{part.memo}</p> : null}
         </div>
