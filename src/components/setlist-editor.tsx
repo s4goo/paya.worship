@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { arrayMove } from "@dnd-kit/sortable";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -21,6 +22,7 @@ import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { SheetSelector } from "@/components/sheet-selector";
 import { SelectedSheet } from "@/components/selected-sheet";
+import { SetlistSongOrder } from "@/components/setlist-song-order";
 import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
@@ -72,10 +74,12 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const savedAssignments = useRef(setlist.assignments);
   const [notes, setNotes] = useState(setlist.notes);
   const [songId, setSongId] = useState(songs[0]?.id ?? "");
+  const [selectedItemId, setSelectedItemId] = useState(setlist.items[0]?.id);
   const [localError, setLocalError] = useState<string | null>(null);
   const [openPreviews, setOpenPreviews] = useState<Record<string, boolean>>({});
   const playlistHref = youtubePlaylistHref(items.map((item) => item.youtubeUrl));
   const missingVideos = items.filter((item) => !youtubeVideoId(item.youtubeUrl)).length;
+  const item = items.find((entry) => entry.id === selectedItemId) ?? items[0];
 
   useEffect(() => {
     setItems((current) => {
@@ -126,15 +130,35 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
     );
   }
 
-  function move(index: number, direction: -1 | 1) {
-    const current = itemsRef.current;
-    const nextIndex = index + direction;
-    if (nextIndex < 0 || nextIndex >= current.length) return;
-    const copy = current.slice();
-    const [item] = copy.splice(index, 1);
-    copy.splice(nextIndex, 0, item);
-    commit(copy);
-    enqueue(() => reorderSetlistItems(setlist.id, copy.map((entry) => entry.id)));
+  function move(fromId: string, toId: string) {
+    enqueue(async () => {
+      const current = itemsRef.current;
+      const from = current.findIndex((entry) => entry.id === fromId);
+      const to = current.findIndex((entry) => entry.id === toId);
+      if (from < 0 || to < 0) return { ok: false, message: "순서를 저장하지 못했습니다." };
+      const next = arrayMove(current, from, to);
+      commit(next);
+
+      function restoreOrder() {
+        const byId = new Map(itemsRef.current.map((entry) => [entry.id, entry]));
+        commit(current.map((entry) => byId.get(entry.id) ?? entry));
+      }
+
+      try {
+        const result = await reorderSetlistItems(setlist.id, next.map((entry) => entry.id));
+        if (!result.ok) restoreOrder();
+        return result;
+      } catch (error) {
+        restoreOrder();
+        throw error;
+      }
+    });
+  }
+
+  async function saveSongMemo(id: string, notes: string) {
+    const result = await setItemNotes(id, notes);
+    if (result.ok) commit(itemsRef.current.map((entry) => entry.id === id ? { ...entry, notes } : entry));
+    return result;
   }
 
   return (
@@ -243,7 +267,10 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                 if (!songId) return;
                 enqueue(async () => {
                   const result = await addSetlistItem(setlist.id, songId);
-                  if (result.ok) commit([...itemsRef.current, result.data]);
+                  if (result.ok) {
+                    commit([...itemsRef.current, result.data]);
+                    setSelectedItemId(result.data.id);
+                  }
                   return result;
                 });
               }}
@@ -260,42 +287,26 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
 
       {error || localError ? <p className="text-sm text-danger">{localError ?? error}</p> : null}
 
-      <div className="space-y-4">
-        {items.length === 0 ? <p className="text-sm text-muted">이 예배에는 아직 곡이 없습니다.</p> : null}
-        {items.map((item, index) => (
+      {item ? (
+        <>
+          <SetlistSongOrder items={items} selectedId={item.id} onSelect={setSelectedItemId} onReorder={move} onSaveMemo={saveSongMemo} />
           <article key={item.id} className="border-t border-line py-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex gap-3">
-                <div className="flex flex-col gap-1">
-                  <Button tone="ghost" className="h-11 w-11 px-0" onClick={() => move(index, -1)} disabled={index === 0} aria-label="곡을 위로">
-                    ↑
-                  </Button>
-                  <Button
-                    tone="ghost"
-                    className="h-11 w-11 px-0"
-                    onClick={() => move(index, 1)}
-                    disabled={index === items.length - 1}
-                    aria-label="곡을 아래로"
-                  >
-                    ↓
-                  </Button>
-                </div>
-                <div>
-                  <p className="text-sm text-muted">
-                    {index + 1}. 원곡 {item.originalKey}
-                  </p>
-                  <h2 className="text-xl font-semibold">
-                    <Link href={`/songs/${item.songId}`} className="underline decoration-line underline-offset-2">
-                      {item.songTitle}
-                    </Link>
-                  </h2>
-                  {item.artist ? <p className="text-sm text-muted">{item.artist}</p> : null}
-                  {youtubeHref(item.youtubeUrl) ? (
-                    <a className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline" href={youtubeHref(item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
-                      유튜브 바로가기
-                    </a>
-                  ) : null}
-                </div>
+              <div>
+                <p className="text-sm text-muted">
+                  {items.indexOf(item) + 1}. 원곡 {item.originalKey}
+                </p>
+                <h2 className="text-xl font-semibold">
+                  <Link href={`/songs/${item.songId}`} className="underline decoration-line underline-offset-2">
+                    {item.songTitle}
+                  </Link>
+                </h2>
+                {item.artist ? <p className="text-sm text-muted">{item.artist}</p> : null}
+                {youtubeHref(item.youtubeUrl) ? (
+                  <a className="mt-1 inline-flex min-h-11 items-center text-sm font-semibold underline" href={youtubeHref(item.youtubeUrl) ?? undefined} target="_blank" rel="noreferrer">
+                    유튜브 바로가기
+                  </a>
+                ) : null}
               </div>
               <KeyStepper
                 value={item.performanceKey}
@@ -316,9 +327,9 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   return result;
                 });
               }} />
-              <details onToggle={(event) => {
+              <details open={openPreviews[item.id] ?? false} onToggle={(event) => {
                 const open = event.currentTarget.open;
-                setOpenPreviews((current) => ({ ...current, [item.id]: open }));
+                setOpenPreviews((current) => current[item.id] === open ? current : { ...current, [item.id]: open });
               }}>
                 <summary className="cursor-pointer py-2 text-sm text-muted">선택한 악보 미리보기</summary>
                 {openPreviews[item.id] && <SelectedSheet sheet={item.sheets.find((sheet) => sheet.id === item.selectedSheetId)} performanceKey={item.performanceKey} />}
@@ -337,22 +348,6 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                 />
               </div>
             </div>
-            <label className="mt-4 block">
-              <span className="mb-1 block text-sm text-muted">이 곡 메모</span>
-              <input
-                className="field"
-                value={item.notes}
-                placeholder="예: 여성 리드, 2절부터"
-                onChange={(event) => {
-                  const notes = event.target.value;
-                  commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, notes } : entry)));
-                }}
-                onBlur={() => {
-                  const notes = itemsRef.current.find((entry) => entry.id === item.id)?.notes ?? "";
-                  enqueue(() => setItemNotes(item.id, notes));
-                }}
-              />
-            </label>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               {sortSheets(item.sheets).map((sheet) => (
                 <a key={sheet.id} className="text-sm font-semibold text-chord" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
@@ -373,8 +368,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               </Button>
             </div>
           </article>
-        ))}
-      </div>
+        </>
+      ) : <p className="text-sm text-muted">이 예배에는 아직 곡이 없습니다.</p>}
     </div>
   );
 }
