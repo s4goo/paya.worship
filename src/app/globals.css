@@ -205,11 +205,15 @@ html[data-device="desktop"] .desktop\:bg-stage {
   pointer-events: none;
 }
 
+html[data-device="desktop"] .app-menu {
+  height: 100dvh;
+}
+
 html[data-device="desktop"] .app-menu-content {
   display: flex;
   width: 13rem;
   flex-direction: column;
-  height: 100dvh;
+  height: 100%;
 }
 
 html[data-device="desktop"] .app-version {
