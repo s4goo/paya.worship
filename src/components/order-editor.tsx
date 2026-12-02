@@ -1,122 +1,112 @@
 "use client";
 
-import { useId, useState } from "react";
-import { closestCenter, DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { arrayMove, sortableKeyboardCoordinates, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useEffect, useId, useRef, useState } from "react";
+import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
+import { PencilIcon } from "@/components/pencil-icon";
 import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, type Part } from "@/lib/parts";
 
-function SortablePart({ part, editingDraft, onUpdate, onRemove }: {
+const partOptions = PART_OPTIONS.map(({ label }) => ({ value: label, label }));
+const chipButton = "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sheet hover:text-ink focus-visible:-outline-offset-2";
+
+function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate, onRemove }: {
   part: Part;
+  index: number;
   editingDraft: boolean;
+  memoId?: string;
+  onEditMemo: () => void;
   onUpdate: (part: Part) => void;
   onRemove: () => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: part.id });
-  const [draft, setDraft] = useState<string | null>(null);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: part.id });
   const label = partLabel(part);
+  const description = `${index + 1}번째 ${label}`;
 
   return (
-    <div
+    <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`border border-line bg-sheet ${isDragging ? "relative z-10 bg-wash" : ""}`}
+      className={`flex shrink-0 items-center rounded-full border bg-wash ${memoId ? "border-chord" : "border-line"} ${isDragging ? "opacity-40" : ""}`}
     >
-      <div className="flex items-stretch">
-        <button
-          type="button"
-          className="min-h-12 min-w-12 cursor-grab touch-none text-lg text-muted active:cursor-grabbing"
-          aria-label={`${label} 순서 옮기기`}
-          {...attributes}
-          {...listeners}
-        >
-          ≡
-        </button>
-        <div className="min-w-0 flex-1 border-x border-line px-3 py-3">
-          {editingDraft ? (
-            <Dropdown
-              label={`${label} 파트 변경`}
-              hideLabel
-              className="font-semibold"
-              value={label}
-              onChange={(value) => {
-                const option = PART_OPTIONS.find(({ label }) => label === value);
-                if (option) onUpdate({ ...part, type: option.type, number: option.number });
-              }}
-              options={[
-                ...(!PART_OPTIONS.some((option) => option.label === label) ? [{ value: label, label }] : []),
-                ...PART_OPTIONS.map(({ label }) => ({ value: label, label })),
-              ]}
-            />
-          ) : <span className="block font-semibold">{label}</span>}
-          {part.memo && draft === null ? <p className="mt-1 text-sm whitespace-pre-wrap text-muted">{part.memo}</p> : null}
-        </div>
-        <button
-          type="button"
-          className="min-h-12 min-w-11 border-r border-line px-3 text-sm hover:bg-wash"
-          onClick={() => setDraft(draft === null ? part.memo : null)}
-          aria-label={`${label} 메모`}
-          aria-expanded={draft !== null}
-        >
-          메모
-        </button>
-        <button type="button" className="min-h-12 min-w-11 px-3 text-sm text-muted hover:bg-wash" onClick={onRemove} aria-label={`${label} 빼기`}>
-          빼기
-        </button>
-      </div>
-      {draft !== null ? (
-        <div className="space-y-3 border-t border-line p-3">
-          <label className="block">
-            <span className="mb-1 block text-sm text-muted">{label} 메모</span>
-            <textarea
-              className="field"
-              rows={2}
-              maxLength={PART_MEMO_LIMIT}
-              value={editingDraft ? part.memo : draft}
-              onChange={(event) => editingDraft ? onUpdate({ ...part, memo: event.target.value }) : setDraft(event.target.value)}
-            />
-          </label>
-          {!editingDraft && <div className="flex gap-2">
-            <Button
-              className="min-h-11"
-              onClick={() => {
-                const memo = draft.trim();
-                if (memo !== part.memo) onUpdate({ ...part, memo });
-                setDraft(null);
-              }}
-            >
-              저장
-            </Button>
-            <Button tone="ghost" className="min-h-11" onClick={() => setDraft(null)}>취소</Button>
-          </div>}
-        </div>
-      ) : null}
-    </div>
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        {...attributes}
+        {...listeners}
+        aria-label={`${description} 파트 순서 옮기기`}
+        className={`${chipButton} cursor-grab touch-none px-3 text-sm font-bold text-chord active:cursor-grabbing`}
+      >
+        {editingDraft ? <span aria-hidden="true" className="text-base">⋮⋮</span> : label}
+      </button>
+      {editingDraft && (
+        <Dropdown
+          label={`${description} 파트 변경`}
+          hideLabel
+          className="text-sm font-semibold"
+          value={label}
+          onChange={(value) => {
+            const option = PART_OPTIONS.find((entry) => entry.label === value);
+            if (option) onUpdate({ ...part, type: option.type, number: option.number });
+          }}
+          options={partOptions.some((option) => option.value === label) ? partOptions : [{ value: label, label }, ...partOptions]}
+        />
+      )}
+      <button
+        type="button"
+        className={`${chipButton} relative`}
+        onClick={onEditMemo}
+        aria-label={`${description} 파트 메모 편집`}
+        aria-expanded={Boolean(memoId)}
+        aria-controls={memoId}
+        title={part.memo ? "파트 메모 편집" : "파트 메모 추가"}
+      >
+        <PencilIcon />
+        {part.memo && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-full bg-chord" />}
+      </button>
+      <button type="button" className={chipButton} onClick={onRemove} aria-label={`${description} 파트 빼기`} title="파트 빼기">
+        <span aria-hidden="true" className="text-lg leading-none">×</span>
+      </button>
+    </li>
   );
 }
 
 export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Part[]; onChange: (flow: Part[]) => void; editingDraft?: boolean }) {
   const dndId = useId();
+  const memoId = useId();
+  const memoField = useRef<HTMLTextAreaElement>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [memoDraft, setMemoDraft] = useState<{ id: string; text: string } | null>(null);
+  const dragging = flow.find((part) => part.id === draggingId);
+  const editingPart = flow.find((part) => part.id === memoDraft?.id);
+  const editingPartId = editingPart?.id;
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 180, tolerance: 8 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  function onDragEnd(event: DragEndEvent) {
-    const { active, over } = event;
+  useEffect(() => {
+    if (editingPartId) memoField.current?.focus();
+  }, [editingPartId]);
+
+  function onDragEnd({ active, over }: DragEndEvent) {
+    setDraggingId(null);
     if (!over || active.id === over.id) return;
     const oldIndex = flow.findIndex((part) => part.id === active.id);
     const newIndex = flow.findIndex((part) => part.id === over.id);
-    if (oldIndex < 0 || newIndex < 0) return;
-    onChange(arrayMove(flow, oldIndex, newIndex));
+    if (oldIndex >= 0 && newIndex >= 0) onChange(arrayMove(flow, oldIndex, newIndex));
+  }
+
+  function updatePart(updated: Part) {
+    onChange(flow.map((part) => part.id === updated.id ? updated : part));
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="파트 추가">
         {PART_OPTIONS.map(({ type, number, label }) => (
           <Button key={label} tone="ghost" className="min-h-11 min-w-11" onClick={() => onChange([...flow, createPart(type, number)])}>
             {label}
@@ -124,21 +114,70 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
         ))}
       </div>
       {flow.length === 0 ? <p className="text-sm text-muted">아직 순서가 없습니다.</p> : null}
-      <DndContext id={dndId} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-        <SortableContext items={flow.map((part) => part.id)} strategy={verticalListSortingStrategy}>
-          <div className="space-y-2">
-            {flow.map((part) => (
+      <DndContext
+        id={dndId}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={({ active }) => setDraggingId(String(active.id))}
+        onDragCancel={() => setDraggingId(null)}
+        onDragEnd={onDragEnd}
+      >
+        <SortableContext items={flow.map((part) => part.id)} strategy={rectSortingStrategy}>
+          <ol aria-label="파트 순서" className="flex max-h-[6.75rem] flex-wrap content-start gap-2 overflow-y-auto overscroll-contain px-0.5">
+            {flow.map((part, index) => (
               <SortablePart
                 key={part.id}
                 part={part}
+                index={index}
                 editingDraft={editingDraft}
-                onUpdate={(updated) => onChange(flow.map((item) => item.id === part.id ? updated : item))}
-                onRemove={() => onChange(flow.filter((item) => item.id !== part.id))}
+                memoId={editingPart?.id === part.id ? memoId : undefined}
+                onEditMemo={() => setMemoDraft((current) => current?.id === part.id ? null : { id: part.id, text: part.memo })}
+                onUpdate={updatePart}
+                onRemove={() => {
+                  if (editingPart?.id === part.id) setMemoDraft(null);
+                  onChange(flow.filter((entry) => entry.id !== part.id));
+                }}
               />
             ))}
-          </div>
+          </ol>
         </SortableContext>
+        <DragOverlay dropAnimation={null}>
+          {dragging && (
+            <div aria-hidden="true" className="flex h-full items-center rounded-full border border-chord bg-wash px-3 text-sm font-bold text-chord shadow-sm">
+              {partLabel(dragging)}
+            </div>
+          )}
+        </DragOverlay>
       </DndContext>
+      {editingPart && memoDraft && (
+        <div id={memoId} className="max-w-lg space-y-2 rounded-sm border border-line bg-sheet p-3">
+          <label className="block">
+            <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart)} 파트 메모</span>
+            <textarea
+              ref={memoField}
+              className="field"
+              rows={2}
+              maxLength={PART_MEMO_LIMIT}
+              value={editingDraft ? editingPart.memo : memoDraft.text}
+              onChange={(event) => editingDraft
+                ? updatePart({ ...editingPart, memo: event.target.value })
+                : setMemoDraft({ id: editingPart.id, text: event.target.value })}
+            />
+          </label>
+          <div className="flex gap-2">
+            {!editingDraft && (
+              <Button className="min-h-11" onClick={() => {
+                const memo = memoDraft.text.trim();
+                if (memo !== editingPart.memo) updatePart({ ...editingPart, memo });
+                setMemoDraft(null);
+              }}>
+                저장
+              </Button>
+            )}
+            <Button tone="ghost" className="min-h-11" onClick={() => setMemoDraft(null)}>{editingDraft ? "닫기" : "취소"}</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

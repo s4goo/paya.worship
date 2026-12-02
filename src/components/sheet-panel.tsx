@@ -96,7 +96,6 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   return (
     <section className="space-y-4 border-t border-line pt-6">
       <h2 className="text-lg font-semibold">악보</h2>
-      <p className="text-sm text-muted">이미지는 등록한 원본을 보여 줍니다. 인터랙티브 악보는 MusicXML의 음표와 코드를 연주 키에 맞춰 그립니다.</p>
       {!fixed && (
         <form onSubmit={onUpload}>
           <input type="hidden" name="songId" value={songId} />

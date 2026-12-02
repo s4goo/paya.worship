@@ -26,7 +26,6 @@ import { SetlistSongOrder } from "@/components/setlist-song-order";
 import { PageHeader } from "@/components/page-header";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
 import { useSaveQueue } from "@/components/use-save-queue";
-import { sheetLinkLabel, sortSheets } from "@/lib/sheet-keys";
 import { IMAGE_SHEET_KEY_LOCKED, sheetKind } from "@/lib/sheet-selection";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
 import { SETLIST_ASSIGNMENT_NAME_LIMIT, SETLIST_SESSION_ROLES, type SetlistAssignment } from "@/lib/setlist-assignments";
@@ -336,8 +335,8 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               </details>
             </div>
             <div className="mt-4">
-              <h3 className="text-sm font-semibold">순서</h3>
-              <p className="mt-1 text-sm text-muted">항목을 눌러 추가하고, 손잡이를 끌어 순서를 바꿉니다.</p>
+              <h3 className="text-sm font-semibold">파트 순서</h3>
+              <p className="mt-1 text-sm text-muted">파트를 추가한 뒤 아래 칩을 끌어 순서를 바꿉니다.</p>
               <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}
@@ -349,11 +348,6 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              {sortSheets(item.sheets).map((sheet) => (
-                <a key={sheet.id} className="text-sm font-semibold text-chord" href={`/api/sheets/${sheet.id}`} target="_blank" rel="noreferrer">
-                  {sheetLinkLabel(sheet)}
-                </a>
-              ))}
               <Button
                 tone="danger"
                 onClick={() => {

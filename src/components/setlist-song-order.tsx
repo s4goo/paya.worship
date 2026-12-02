@@ -5,6 +5,7 @@ import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, To
 import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
+import { PencilIcon } from "@/components/pencil-icon";
 import type { ActionResult, SetlistItem } from "@/lib/types";
 
 const iconButton = "flex h-11 w-11 shrink-0 items-center justify-center text-muted hover:bg-wash hover:text-ink focus-visible:-outline-offset-2";
@@ -48,9 +49,7 @@ function SongCard({ item, index, selected, onSelect, onEditMemo }: {
           className={`${iconButton} relative ${item.notes ? "text-chord" : ""}`}
           onClick={onEditMemo}
         >
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m3 10.9 7.6-7.6a1.5 1.5 0 0 1 2.1 2.1l-7.6 7.6-2.8.7L3 10.9Z M9.6 4.3l2.1 2.1" />
-          </svg>
+          <PencilIcon />
           {item.notes && <span aria-hidden="true" className="absolute right-2.5 top-2.5 size-1.5 rounded-full bg-chord" />}
         </button>
       </div>

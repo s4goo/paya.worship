@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 export type DropdownOption = {
   value: string;
@@ -12,6 +12,7 @@ export type DropdownOption = {
 
 type DropdownProps = {
   label: string;
+  labelAction?: ReactNode;
   hideLabel?: boolean;
   name?: string;
   value?: string;
@@ -39,7 +40,7 @@ function OptionText({ option }: { option: DropdownOption }) {
 }
 
 export function Dropdown({
-  label, hideLabel, name, value, defaultValue = "", onChange, options,
+  label, labelAction, hideLabel, name, value, defaultValue = "", onChange, options,
   placeholder = "선택해 주세요", required, disabled, className = "",
 }: DropdownProps) {
   const id = useId();
@@ -190,7 +191,12 @@ export function Dropdown({
 
   return (
     <div ref={root} className={`dropdown ${className}`}>
-      {!hideLabel && <label htmlFor={id} className="mb-1 block text-sm text-muted">{label}</label>}
+      {!hideLabel && (
+        <div className="mb-1 flex items-center gap-1">
+          <label htmlFor={id} className="text-sm text-muted">{label}</label>
+          {labelAction}
+        </div>
+      )}
       {name && <input type="hidden" name={name} value={value ?? localValue} disabled={disabled} />}
       <button
         ref={trigger}
