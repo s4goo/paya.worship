@@ -124,9 +124,9 @@ html[data-device="desktop"] .desk-tab-bar {
 }
 
 html[data-device="tablet"] .desk-tab-bar {
-  bottom: 0;
-  left: var(--tab-left);
-  width: var(--tab-width);
+  top: var(--underline-top);
+  left: var(--underline-left);
+  width: var(--underline-width);
   height: 2px;
   transition-property: left, width;
 }
@@ -225,6 +225,7 @@ html[data-device="tablet"] .app-version {
 
 html[data-device="tablet"] .desk-nav {
   grid-area: nav;
+  justify-self: end;
   display: block;
   opacity: 1;
   visibility: visible;
@@ -233,6 +234,11 @@ html[data-device="tablet"] .desk-nav {
 
 html[data-device="tablet"] .desk-nav > div {
   overflow: visible;
+}
+
+html[data-device="tablet"] .desk-nav a {
+  min-width: 44px;
+  justify-content: center;
 }
 
 html[data-device="tablet"] .menu-toggle {

@@ -18,18 +18,23 @@ export function AppHeader({ version }: { version: string }) {
   useLayoutEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>("[aria-current='page']");
-    if (!nav || !current) return;
-    function positionBar(link: HTMLElement) {
+    const label = current?.querySelector("span");
+    if (!nav || !current || !label) return;
+    const positionBar = () => {
+      const navRect = nav.getBoundingClientRect();
+      const textRect = label.getBoundingClientRect();
       setBar({
-        "--tab-top": `${link.offsetTop}px`,
-        "--tab-height": `${link.offsetHeight}px`,
-        "--tab-left": `${link.offsetLeft}px`,
-        "--tab-width": `${link.offsetWidth}px`,
+        "--tab-top": `${current.offsetTop}px`,
+        "--tab-height": `${current.offsetHeight}px`,
+        "--underline-top": `${textRect.bottom - navRect.top + 2}px`,
+        "--underline-left": `${textRect.left - navRect.left}px`,
+        "--underline-width": `${textRect.width}px`,
       } as CSSProperties);
-    }
-    positionBar(current);
-    const observer = new ResizeObserver(() => positionBar(current));
+    };
+    positionBar();
+    const observer = new ResizeObserver(positionBar);
     observer.observe(nav);
+    observer.observe(label);
     return () => observer.disconnect();
   }, [pathname]);
 
@@ -53,7 +58,7 @@ export function AppHeader({ version }: { version: string }) {
                     aria-current={active ? "page" : undefined}
                     className={`inline-flex min-h-11 items-center px-3 text-sm font-medium ${active ? "text-ink" : "text-muted hover:text-ink"}`}
                   >
-                    {link.label}
+                    <span>{link.label}</span>
                   </Link>
                 );
               })}
