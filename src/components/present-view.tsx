@@ -166,7 +166,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
           <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
           <p className="text-sm">{setlist.serviceLabel}</p>
         </div>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-muted tablet:hidden">
           좌우 방향키로 곡 이동{practice && current && !imageSheet && " · 위아래 방향키로 키 변경"}
         </p>
       </header>
