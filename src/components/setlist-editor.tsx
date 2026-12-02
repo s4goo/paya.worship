@@ -113,7 +113,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
         actions={
           <>
             <ButtonLink href={`/setlists/${setlist.id}/practice`} tone="ghost" className="min-h-11">연습 시작</ButtonLink>
-            <ButtonLink href={`/setlists/${setlist.id}/present`} className="min-h-11">합주 시작</ButtonLink>
+            
             {playlistHref ? (
               <a
                 className="inline-flex min-h-11 items-center justify-center border border-line bg-sheet px-3 text-sm font-semibold hover:bg-wash"
@@ -139,6 +139,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             >
               콘티 삭제
             </Button>
+            <ButtonLink href={`/setlists/${setlist.id}/present`} className="min-h-11">합주 시작</ButtonLink>
           </>
         }
       />

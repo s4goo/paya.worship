@@ -193,7 +193,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
           <div className="text-center">
             <p>이 콘티에 곡이 없습니다.</p>
             <Link href={`/setlists/${setlist.id}`} className="mt-3 inline-block font-semibold">
-              곡 올리기
+              곡 추가
             </Link>
           </div>
         </div>
