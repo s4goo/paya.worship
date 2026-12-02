@@ -10,7 +10,7 @@ import { PencilIcon } from "@/components/pencil-icon";
 import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, type Part } from "@/lib/parts";
 
 const partOptions = PART_OPTIONS.map(({ label }) => ({ value: label, label }));
-const chipButton = "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-full text-muted hover:bg-sheet hover:text-ink focus-visible:-outline-offset-2";
+const chipButton = "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-sm hover:bg-wash hover:text-ink focus-visible:-outline-offset-2";
 
 function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate, onRemove }: {
   part: Part;
@@ -29,7 +29,7 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex shrink-0 items-center rounded-full border bg-wash ${memoId ? "border-chord" : "border-line"} ${isDragging ? "opacity-40" : ""}`}
+      className={`flex shrink-0 items-center rounded-sm border bg-sheet ${memoId ? "border-ink" : "border-line"} ${isDragging ? "opacity-40" : ""}`}
     >
       <button
         type="button"
@@ -37,7 +37,7 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
         {...attributes}
         {...listeners}
         aria-label={`${description} 파트 순서 옮기기`}
-        className={`${chipButton} cursor-grab touch-none px-3 text-sm font-bold text-chord active:cursor-grabbing`}
+        className={`${chipButton} cursor-grab touch-none px-3 text-sm font-semibold text-ink active:cursor-grabbing`}
       >
         {editingDraft ? <span aria-hidden="true" className="text-base">⋮⋮</span> : label}
       </button>
@@ -56,7 +56,7 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
       )}
       <button
         type="button"
-        className={`${chipButton} relative`}
+        className={`${chipButton} relative text-muted`}
         onClick={onEditMemo}
         aria-label={`${description} 파트 메모 편집`}
         aria-expanded={Boolean(memoId)}
@@ -64,9 +64,9 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
         title={part.memo ? "파트 메모 편집" : "파트 메모 추가"}
       >
         <PencilIcon />
-        {part.memo && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-full bg-chord" />}
+        {part.memo && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-sm bg-ink" />}
       </button>
-      <button type="button" className={chipButton} onClick={onRemove} aria-label={`${description} 파트 빼기`} title="파트 빼기">
+      <button type="button" className={`${chipButton} text-muted`} onClick={onRemove} aria-label={`${description} 파트 빼기`} title="파트 빼기">
         <span aria-hidden="true" className="text-lg leading-none">×</span>
       </button>
     </li>
@@ -143,7 +143,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
         </SortableContext>
         <DragOverlay dropAnimation={null}>
           {dragging && (
-            <div aria-hidden="true" className="flex h-full items-center rounded-full border border-chord bg-wash px-3 text-sm font-bold text-chord shadow-sm">
+            <div aria-hidden="true" className="flex h-full items-center rounded-sm border border-ink bg-sheet px-3 text-sm font-semibold text-ink shadow-sm">
               {partLabel(dragging)}
             </div>
           )}
