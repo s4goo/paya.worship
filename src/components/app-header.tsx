@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
+import { Button } from "@/components/button";
 
 const links = [
   { href: "/", label: "오늘" },
@@ -64,6 +65,9 @@ export function AppHeader({ version }: { version: string }) {
               })}
             </nav>
           </div>
+        </div>
+        <div className="app-account hidden tablet:block desktop:block">
+          <Button tone="ghost" className="min-h-11 whitespace-nowrap">로그인</Button>
         </div>
         <p className="app-version">{version}</p>
       </div>
