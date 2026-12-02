@@ -29,6 +29,7 @@ async function SetlistsContent() {
   return (
     <div className="space-y-8">
       <PageHeader
+        divider={false}
         eyebrow="예배"
         title="콘티"
         description="날짜별로 예배 순서를 보관합니다."

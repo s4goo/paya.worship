@@ -12,7 +12,6 @@ const links = [
 
 export function AppHeader({ version }: { version: string }) {
   const pathname = usePathname();
-  const isSetlistEditor = /^\/setlists\/(?!new\/?$)[^/]+\/?$/.test(pathname);
   const navRef = useRef<HTMLElement>(null);
   const [bar, setBar] = useState<{ top: number; height: number } | null>(null);
   const [barReady, setBarReady] = useState(false);
@@ -26,7 +25,7 @@ export function AppHeader({ version }: { version: string }) {
   }, [pathname]);
 
   return (
-    <header className={`app-menu sticky top-0 z-30 border-line bg-sheet px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:static tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:sticky desktop:top-0 desktop:z-auto desktop:h-dvh desktop:overflow-hidden desktop:border-r desktop:border-b-0 desktop:bg-menu desktop:px-4 desktop:py-6 ${isSetlistEditor ? "" : "border-b"}`}>
+    <header className="app-menu sticky top-0 z-30 border-b border-line bg-sheet px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 tablet:static tablet:px-8 tablet:pt-6 tablet:pb-5 desktop:sticky desktop:top-0 desktop:z-auto desktop:h-dvh desktop:overflow-hidden desktop:border-r desktop:border-b-0 desktop:bg-menu desktop:px-4 desktop:py-6">
       <Link href="/" className="desk-brand flex min-w-0 items-baseline gap-2 desktop:block">
         <span className="text-lg font-bold tablet:text-2xl">PAYA </span>
         <span className="text-sm text-muted">Praise God</span>
