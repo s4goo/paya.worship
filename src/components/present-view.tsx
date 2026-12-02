@@ -31,7 +31,7 @@ function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; child
     return { id: first.id, label: count === 1 ? name : `${name}x${count}`, count, notes };
   });
   const openGroup = groups.find((group) => group.id === openId && group.notes.length > 0);
-  const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border px-3 text-sm font-semibold";
+  const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border border-line px-3 text-sm font-semibold";
 
   return (
     <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
@@ -45,17 +45,17 @@ function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; child
                   {notes.length > 0 ? (
                     <button
                       type="button"
-                      className={`${badge} gap-2 ${expanded ? "border-ink bg-ink text-white" : "border-ink bg-wash hover:bg-sheet"}`}
+                      className={`${badge} cursor-pointer gap-2`}
+                      aria-label={`${label} 메모${notes.length > 1 ? ` ${notes.length}개` : ""}`}
                       aria-expanded={expanded}
                       aria-controls={memoId}
                       onClick={() => setOpenId(expanded ? null : id)}
                     >
                       {label}
-                      <span className="text-xs whitespace-nowrap">{notes.length > 1 ? `메모 ${notes.length}개` : "메모"}</span>
-                      <span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+                      <span aria-hidden="true" className="text-muted">{expanded ? "▴" : "▾"}</span>
                     </button>
                   ) : (
-                    <span className={`${badge} border-line`}>{label}</span>
+                    <span className={badge}>{label}</span>
                   )}
                 </li>
               );
