@@ -6,7 +6,6 @@ import { setItemKey, setItemSheet } from "@/actions/setlists";
 import { FullscreenSheet } from "@/components/fullscreen-sheet";
 import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
-import { SelectedSheet } from "@/components/selected-sheet";
 import { SheetSelector } from "@/components/sheet-selector";
 import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import { useRefreshOnShow } from "@/components/use-refresh-on-show";
@@ -242,17 +241,16 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
               ) : null}
               {!practice && selectedSheet && <p className="mt-2 text-sm text-muted">{sheetOptionLabel(selectedSheet)}</p>}
             </div>
-            {selectedSheet ? (
-              <FullscreenSheet
-                key={`${current.id}:${selectedSheet.id}`}
-                sheet={selectedSheet}
-                sheets={current.sheets}
-                songTitle={current.songTitle}
-                performanceKey={current.performanceKey}
-              >
-                <PartOrder flow={current.flow} fullscreen />
-              </FullscreenSheet>
-            ) : <SelectedSheet performanceKey={current.performanceKey} />}
+            <FullscreenSheet
+              sheet={selectedSheet}
+              songTitle={current.songTitle}
+              performanceKey={current.performanceKey}
+              songIndex={songIndex}
+              songCount={items.length}
+              onMoveSong={moveSong}
+            >
+              <PartOrder key={current.id} flow={current.flow} fullscreen />
+            </FullscreenSheet>
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button

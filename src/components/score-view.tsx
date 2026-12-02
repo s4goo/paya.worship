@@ -14,13 +14,12 @@ function fitScore(svg: SVGSVGElement, fitHeight = false) {
   svg.style.height = fitHeight ? "100%" : "auto";
 }
 
-export function ScoreView({ songId, sheetId, fromKey, toKey, pageIndex, onPageCountChange }: {
+export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false }: {
   songId: string;
   sheetId?: string;
   fromKey: string;
   toKey: string;
-  pageIndex?: number;
-  onPageCountChange?: (count: number) => void;
+  fitToScreen?: boolean;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const xmlRef = useRef<{ songId: string; xml: string } | null>(null);
@@ -29,7 +28,6 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, pageIndex, onPageCo
   const delta = signedSemitoneDelta(fromKey, toKey);
   const sourceId = sheetId ?? songId;
   const sourceUrl = sheetId ? `/api/sheets/${sheetId}` : `/api/scores/${songId}`;
-  const paginated = pageIndex !== undefined;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -53,40 +51,32 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, pageIndex, onPageCo
       if (cancelled) return;
       host.replaceChildren();
       const followXmlBreaks = xml.includes('new-system="yes"');
-      const pageRatio = paginated ? Math.max(0.45, host.clientHeight / Math.max(1, host.clientWidth)) : 0;
       host.style.minWidth = followXmlBreaks ? "1400px" : "";
       const osmd = new OpenSheetMusicDisplay(host, {
         backend: "svg",
         drawTitle: true,
         drawPartNames: false,
-        autoResize: !followXmlBreaks && !paginated,
+        autoResize: !followXmlBreaks && !fitToScreen,
         newSystemFromXML: followXmlBreaks,
-        newPageFromXML: paginated,
+        newSystemFromNewPageInXML: fitToScreen && followXmlBreaks,
       });
       if (followXmlBreaks) osmd.EngravingRules.StretchLastSystemLine = true;
-      if (paginated) osmd.setCustomPageFormat(210, 210 * pageRatio);
       display = osmd;
       osmd.TransposeCalculator = new TransposeCalculator();
       await osmd.load(xml);
       if (cancelled) return;
       osmd.Sheet.Transpose = delta;
       osmd.render();
-      if (paginated) {
-        const pages = osmd.Drawer.Backends;
-        for (const [index, backend] of pages.entries()) {
-          const page = backend.getInnerElement();
-          const svg = page.querySelector("svg");
-          page.dataset.scorePage = String(index);
-          page.style.width = "100%";
-          page.style.height = "100%";
-          page.hidden = index !== 0;
-          if (svg) fitScore(svg, true);
-        }
-        host.style.minWidth = "";
-        onPageCountChange?.(pages.length);
-      } else if (followXmlBreaks) {
+      if (fitToScreen || followXmlBreaks) {
         const svg = host.querySelector("svg");
-        if (svg) fitScore(svg);
+        if (svg) fitScore(svg, fitToScreen);
+        if (fitToScreen) {
+          const page = osmd.Drawer.Backends[0]?.getInnerElement();
+          if (page) {
+            page.style.width = "100%";
+            page.style.height = "100%";
+          }
+        }
         host.style.minWidth = "";
       }
       if (!cancelled) setPending(false);
@@ -95,7 +85,6 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, pageIndex, onPageCo
       console.error("Score preview failed", cause);
       setPending(false);
       setError("악보를 그리지 못했습니다.");
-      onPageCountChange?.(0);
     });
 
     return () => {
@@ -103,19 +92,13 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, pageIndex, onPageCo
       display?.clear();
       host.replaceChildren();
     };
-  }, [sourceId, sourceUrl, delta, paginated, onPageCountChange]);
-
-  useEffect(() => {
-    for (const page of hostRef.current?.querySelectorAll<HTMLElement>("[data-score-page]") ?? []) {
-      page.hidden = Number(page.dataset.scorePage) !== pageIndex;
-    }
-  }, [pageIndex, pending]);
+  }, [sourceId, sourceUrl, delta, fitToScreen]);
 
   return (
-    <div className={paginated ? "relative h-full overflow-hidden bg-white" : "min-h-[50vh] overflow-x-hidden border border-line bg-white"}>
+    <div className={fitToScreen ? "relative h-full overflow-hidden bg-white" : "min-h-[50vh] overflow-x-hidden border border-line bg-white"}>
       {pending ? <p className="p-4 text-sm text-muted">악보를 그리는 중</p> : null}
       {error ? <p className="p-4 text-sm text-danger">{error}</p> : null}
-      <div ref={hostRef} className={paginated ? "absolute inset-0" : "w-full"} />
+      <div ref={hostRef} className={fitToScreen ? "absolute inset-0" : "w-full"} />
     </div>
   );
 }
