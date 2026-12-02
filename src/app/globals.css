@@ -165,10 +165,6 @@ html[data-device="desktop"] .desktop\:bg-stage {
   opacity: 1;
 }
 
-.desk-brand {
-  transition: opacity 180ms ease;
-}
-
 .menu-toggle-icon,
 .menu-toggle-icon::before,
 .menu-toggle-icon::after {
@@ -209,8 +205,9 @@ html[data-device="desktop"] .desktop\:bg-stage {
   pointer-events: none;
 }
 
-html[data-device="desktop"] header.app-menu {
+html[data-device="desktop"] .app-menu-content {
   display: flex;
+  width: 13rem;
   flex-direction: column;
   height: 100dvh;
 }
@@ -236,16 +233,14 @@ html[data-device="desktop"] .desk-nav {
   opacity: 1;
 }
 
-html[data-device="desktop"] .desk-shell:not(.is-open) .desk-brand,
-html[data-device="desktop"] .desk-shell:not(.is-open) .desk-nav {
-  opacity: 0;
+html[data-device="desktop"] .desk-shell:not(.is-open) .app-menu {
+  visibility: hidden;
   pointer-events: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .desk-shell,
   .desk-nav,
-  .desk-brand,
   .menu-toggle-icon,
   .menu-toggle-icon::before,
   .menu-toggle-icon::after,
