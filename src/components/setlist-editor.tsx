@@ -199,13 +199,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
       <section className="border-t border-line pt-5">
         <h2 className="text-lg font-semibold">곡 추가</h2>
         {songs.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">
-            먼저{" "}
-            <Link className="font-semibold underline" href="/songs/new">
-              곡을 추가
-            </Link>
-            해 주세요.
-          </p>
+          <p className="mt-2 text-sm text-muted">곡 라이브러리가 비어 있습니다.</p>
         ) : (
           <div className="mt-3 flex flex-col gap-2 wide:flex-row wide:items-center">
             <select className="field min-w-0 wide:max-w-md wide:flex-1" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
@@ -230,6 +224,9 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             </Button>
           </div>
         )}
+        <Link href="/songs/new" className="mt-1 inline-flex min-h-11 items-center text-sm text-muted underline underline-offset-2 hover:text-ink">
+          찾는 곡이 없나요?
+        </Link>
       </section>
 
       {error || localError ? <p className="text-sm text-danger">{localError ?? error}</p> : null}
