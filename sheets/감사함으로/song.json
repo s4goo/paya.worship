@@ -8,5 +8,18 @@
   "categories": {
     "tempo": "중간"
   },
-  "score": "score.musicxml"
+  "sheets": [
+    {
+      "type": "image",
+      "name": "감사함으로 건휘 인도",
+      "key": "E",
+      "file": "E/image.png"
+    },
+    {
+      "type": "interactive",
+      "name": "감사함으로 인터렉티브 악보",
+      "key": "E",
+      "file": "score.musicxml"
+    }
+  ]
 }
