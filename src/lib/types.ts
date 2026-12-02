@@ -88,6 +88,11 @@ export type SetlistDetail = {
   items: SetlistItem[];
 };
 
+export type SetlistSnapshot = {
+  setlist: SetlistDetail | null;
+  songs?: SongOption[];
+};
+
 export type SetlistItemPreview = {
   title: string;
   performanceKey: string;
@@ -103,12 +108,7 @@ export type SetlistSummary = {
   items: SetlistItemPreview[];
 };
 
-export type SetlistMeta = {
-  id: string;
-  title: string;
-  serviceDate: string;
-  notes: string;
-};
+export type SetlistMetaField = "title" | "serviceDate" | "notes";
 
 export type HomeBoard = {
   today: string;

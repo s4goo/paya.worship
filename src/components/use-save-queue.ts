@@ -7,15 +7,20 @@ export function useSaveQueue() {
   const queue = useRef(Promise.resolve());
   const [error, setError] = useState<string | null>(null);
 
-  const enqueue = useCallback((task: () => Promise<ActionResult<unknown>>) => {
-    queue.current = queue.current
+  const enqueue = useCallback(<T,>(task: () => Promise<ActionResult<T>>, reportError = true) => {
+    const result = queue.current
       .then(async () => {
         const result = await task();
-        setError(result.ok ? null : result.message);
+        if (reportError) setError(result.ok ? null : result.message);
+        return result;
       })
       .catch(() => {
-        setError("저장하지 못했습니다.");
+        const message = "저장하지 못했습니다.";
+        if (reportError) setError(message);
+        return { ok: false, message } as const;
       });
+    queue.current = result.then(() => undefined);
+    return result;
   }, []);
 
   return { enqueue, error, clearError: () => setError(null) };

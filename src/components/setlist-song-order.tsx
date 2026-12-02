@@ -71,7 +71,7 @@ export function SetlistSongOrder({ items, selectedId, onSelect, onReorder, onSav
   selectedId: string;
   onSelect: (id: string) => void;
   onReorder: (fromId: string, toId: string) => void;
-  onSaveMemo: (id: string, notes: string) => Promise<ActionResult>;
+  onSaveMemo: (id: string, notes: string, expected: string) => Promise<ActionResult>;
 }) {
   const contextId = useId();
   const memoTitleId = useId();
@@ -111,7 +111,7 @@ export function SetlistSongOrder({ items, selectedId, onSelect, onReorder, onSav
     setSavingMemo(true);
     setMemoError("");
     try {
-      const result = await onSaveMemo(memoItem.id, notes);
+      const result = await onSaveMemo(memoItem.id, notes, memoItem.notes);
       if (result.ok) dialog.current?.close();
       else setMemoError(result.message);
     } catch {

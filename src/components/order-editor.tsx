@@ -73,15 +73,21 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
   );
 }
 
-export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Part[]; onChange: (flow: Part[]) => void; editingDraft?: boolean }) {
+export function OrderEditor({ flow, onChange, editingDraft = false }: {
+  flow: Part[];
+  onChange: (flow: Part[]) => void | Promise<boolean>;
+  editingDraft?: boolean;
+}) {
   const dndId = useId();
   const memoId = useId();
   const memoField = useRef<HTMLTextAreaElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [memoDraft, setMemoDraft] = useState<{ id: string; text: string } | null>(null);
+  const [memoDraft, setMemoDraft] = useState<{ part: Part; text: string } | null>(null);
+  const [savingMemo, setSavingMemo] = useState(false);
   const dragging = flow.find((part) => part.id === draggingId);
-  const editingPart = flow.find((part) => part.id === memoDraft?.id);
-  const editingPartId = editingPart?.id;
+  const editingPart = flow.find((part) => part.id === memoDraft?.part.id);
+  const editingPartId = memoDraft?.part.id;
+  const memoChangedRemotely = memoDraft && editingPart?.memo !== memoDraft.part.memo;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
@@ -101,7 +107,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
   }
 
   function updatePart(updated: Part) {
-    onChange(flow.map((part) => part.id === updated.id ? updated : part));
+    return onChange(flow.map((part) => part.id === updated.id ? updated : part));
   }
 
   return (
@@ -134,7 +140,9 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
                     index={index}
                     editingDraft={editingDraft}
                     memoId={editingPart?.id === part.id ? memoId : undefined}
-                    onEditMemo={() => setMemoDraft((current) => current?.id === part.id ? null : { id: part.id, text: part.memo })}
+                    onEditMemo={() => {
+                      if (!savingMemo) setMemoDraft((current) => current?.part.id === part.id ? null : { part, text: part.memo });
+                    }}
                     onUpdate={updatePart}
                     onRemove={() => {
                       if (editingPart?.id === part.id) setMemoDraft(null);
@@ -154,32 +162,47 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
           )}
         </DragOverlay>
       </DndContext>
-      {editingPart && memoDraft && (
+      {memoDraft && (
         <div id={memoId} className="max-w-lg space-y-2 rounded-sm border border-line bg-sheet p-3">
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart)} 파트 메모</span>
+            <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart ?? memoDraft.part)} 파트 메모</span>
             <textarea
               ref={memoField}
               className="field"
               rows={2}
               maxLength={PART_MEMO_LIMIT}
-              value={editingDraft ? editingPart.memo : memoDraft.text}
-              onChange={(event) => editingDraft
+              value={editingDraft && editingPart ? editingPart.memo : memoDraft.text}
+              readOnly={savingMemo}
+              onChange={(event) => editingDraft && editingPart
                 ? updatePart({ ...editingPart, memo: event.target.value })
-                : setMemoDraft({ id: editingPart.id, text: event.target.value })}
+                : setMemoDraft({ ...memoDraft, text: event.target.value })}
             />
           </label>
+          {!editingDraft && memoChangedRemotely && !savingMemo && (
+            <p role="alert" className="text-sm text-danger">
+              {editingPart ? "다른 기기에서 이 메모를 수정했습니다. 작성 중인 메모를 복사한 뒤 다시 열어 주세요." : "이 파트가 삭제됐습니다. 작성 중인 메모는 복사할 수 있습니다."}
+            </p>
+          )}
           <div className="flex gap-2">
             {!editingDraft && (
-              <Button className="min-h-11" onClick={() => {
+              <Button className="min-h-11" disabled={savingMemo || Boolean(memoChangedRemotely)} onClick={async () => {
+                if (!editingPart) return;
                 const memo = memoDraft.text.trim();
-                if (memo !== editingPart.memo) updatePart({ ...editingPart, memo });
-                setMemoDraft(null);
+                if (memo === editingPart.memo) {
+                  setMemoDraft(null);
+                  return;
+                }
+                setSavingMemo(true);
+                try {
+                  if (await updatePart({ ...editingPart, memo }) !== false) setMemoDraft(null);
+                } finally {
+                  setSavingMemo(false);
+                }
               }}>
                 저장
               </Button>
             )}
-            <Button tone="ghost" className="min-h-11" onClick={() => setMemoDraft(null)}>{editingDraft ? "닫기" : "취소"}</Button>
+            <Button tone="ghost" className="min-h-11" disabled={savingMemo} onClick={() => setMemoDraft(null)}>{editingDraft ? "닫기" : "취소"}</Button>
           </div>
         </div>
       )}

@@ -9,6 +9,7 @@ import type { Part } from "@/lib/parts";
 export function PracticeOrderButton({ itemId, songTitle, flow }: { itemId: string; songTitle: string; flow: Part[] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const originalFlow = useRef(flow);
   const [draft, setDraft] = useState<Part[] | null>(null);
   const [error, setError] = useState("");
   const [saving, startSaving] = useTransition();
@@ -18,7 +19,7 @@ export function PracticeOrderButton({ itemId, songTitle, flow }: { itemId: strin
     setError("");
     startSaving(async () => {
       try {
-        const result = await setItemFlow(itemId, draft.map((part) => ({ ...part, memo: part.memo.trim() })));
+        const result = await setItemFlow(itemId, draft.map((part) => ({ ...part, memo: part.memo.trim() })), originalFlow.current);
         if (result.ok) dialog.current?.close();
         else setError(result.message);
       } catch {
@@ -30,6 +31,7 @@ export function PracticeOrderButton({ itemId, songTitle, flow }: { itemId: strin
   return (
     <>
       <Button tone="ghost" className="min-h-11" aria-haspopup="dialog" onClick={() => {
+        originalFlow.current = flow;
         setDraft(flow);
         setError("");
         dialog.current?.showModal();

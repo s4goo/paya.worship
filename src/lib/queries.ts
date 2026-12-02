@@ -1,6 +1,6 @@
 import "server-only";
 import { io } from "next/cache";
-import type { SQLOutputValue } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { getDb } from "@/lib/db";
 import { emptyCategories, normalizeCategories } from "@/lib/song-categories";
 import { formatISODate } from "@/lib/format";
@@ -277,7 +277,10 @@ export async function listSetlists() {
 
 export async function getSetlist(id: string): Promise<SetlistDetail | null> {
   await io();
-  const db = getDb();
+  return readSetlist(getDb(), id);
+}
+
+export function readSetlist(db: DatabaseSync, id: string): SetlistDetail | null {
   const row = db
     .prepare(
       `

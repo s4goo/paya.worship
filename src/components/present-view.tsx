@@ -7,8 +7,10 @@ import { FullscreenSheet } from "@/components/fullscreen-sheet";
 import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
 import { SheetSelector } from "@/components/sheet-selector";
+import { SetlistUnavailable } from "@/components/setlist-unavailable";
 import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
-import { useRefreshOnShow } from "@/components/use-refresh-on-show";
+import { useSetlistUpdates } from "@/components/use-setlist-updates";
+import { useSetlistSelection } from "@/components/use-setlist-selection";
 import { formatServiceDate } from "@/lib/format";
 import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
 
@@ -83,8 +85,12 @@ function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; child
   );
 }
 
-export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode }) {
-  useRefreshOnShow();
+export function PresentView({ setlist: initial, mode }: { setlist: SetlistDetail; mode: StageMode }) {
+  const { setlist } = useSetlistUpdates(initial);
+  return setlist ? <LiveStage key={setlist.id} setlist={setlist} mode={mode} /> : <SetlistUnavailable />;
+}
+
+function LiveStage({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode }) {
   const practice = mode === "practice";
   const [savingKey, startKeyChange] = useTransition();
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -95,9 +101,8 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
       selectedSheetId: change.selectedSheetId ?? item.selectedSheetId,
     } : item)),
   );
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const { index: songIndex, select: selectSong } = useSetlistSelection(items);
   const lastSongIndex = Math.max(items.length - 1, 0);
-  const songIndex = Math.min(selectedIndex, lastSongIndex);
   const current = items[songIndex];
   const selectedSheet = current?.sheets.find((sheet) => sheet.id === current.selectedSheetId);
   const imageSheet = selectedSheet != null && sheetKind(selectedSheet.mime) === "image";
@@ -121,8 +126,9 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   }
 
   const moveSong = useCallback((direction: -1 | 1) => {
-    setSelectedIndex((index) => Math.min(Math.max(Math.min(index, lastSongIndex) + direction, 0), lastSongIndex));
-  }, [lastSongIndex]);
+    const index = Math.min(Math.max(songIndex + direction, 0), lastSongIndex);
+    if (items[index]) selectSong(items[index].id, index);
+  }, [items, lastSongIndex, selectSong, songIndex]);
 
   const changeKey = useCallback((itemId: string, key: string) => {
     if (imageSheet) return;
@@ -191,7 +197,7 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSelectedIndex(index)}
+              onClick={() => selectSong(item.id, index)}
                   aria-current={active ? "true" : undefined}
                   className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left desktop:border-b-0 desktop:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >

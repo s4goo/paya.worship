@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useOptimistic, useState, useTransition } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,55 +23,30 @@ import { KeyStepper } from "@/components/key-stepper";
 import { SheetSelector } from "@/components/sheet-selector";
 import { SelectedSheet } from "@/components/selected-sheet";
 import { SetlistSongOrder } from "@/components/setlist-song-order";
+import { SetlistUnavailable } from "@/components/setlist-unavailable";
 import { PageHeader } from "@/components/page-header";
-import { useRefreshOnShow } from "@/components/use-refresh-on-show";
+import { useSetlistUpdates } from "@/components/use-setlist-updates";
 import { useSaveQueue } from "@/components/use-save-queue";
 import { IMAGE_SHEET_KEY_LOCKED, sheetKind } from "@/lib/sheet-selection";
 import { youtubeHref, youtubePlaylistHref, youtubeVideoId } from "@/lib/youtube";
-import { SETLIST_ASSIGNMENT_NAME_LIMIT, SETLIST_SESSION_ROLES, type SetlistAssignment } from "@/lib/setlist-assignments";
-import type { SetlistDetail, SetlistItem, SetlistMeta, SongOption } from "@/lib/types";
+import { isSetlistAssignment, SETLIST_ASSIGNMENT_NAME_LIMIT, SETLIST_SESSION_ROLES, type SetlistAssignment } from "@/lib/setlist-assignments";
+import type { ActionResult, SetlistDetail, SetlistItem, SetlistMetaField, SongOption } from "@/lib/types";
 
-function withLatestSongs(current: SetlistItem[], incoming: SetlistItem[]) {
-  const byId = new Map(incoming.map((item) => [item.id, item]));
-  let changed = false;
-  const next = current.map((item) => {
-    const fresh = byId.get(item.id);
-    if (!fresh) return item;
-    const sameSong =
-      fresh.youtubeUrl === item.youtubeUrl &&
-      fresh.songTitle === item.songTitle &&
-      fresh.artist === item.artist &&
-      fresh.originalKey === item.originalKey &&
-      fresh.hasScore === item.hasScore &&
-      JSON.stringify(fresh.songFlow) === JSON.stringify(item.songFlow) &&
-      JSON.stringify(fresh.sheets) === JSON.stringify(item.sheets);
-    if (sameSong) return item;
-    changed = true;
-    return {
-      ...item,
-      youtubeUrl: fresh.youtubeUrl,
-      songTitle: fresh.songTitle,
-      artist: fresh.artist,
-      originalKey: fresh.originalKey,
-      hasScore: fresh.hasScore,
-      songFlow: fresh.songFlow,
-      sheets: fresh.sheets,
-    };
-  });
-  return changed ? next : current;
+type Field = SetlistMetaField | SetlistAssignment;
+type FieldDraft = { value: string; base: string; pending?: boolean; error?: string };
+type ItemUpdate = (items: SetlistItem[]) => SetlistItem[];
+
+export function SetlistEditor({ setlist: initial, songs: initialSongs }: { setlist: SetlistDetail; songs: SongOption[] }) {
+  const { setlist, songs, sync } = useSetlistUpdates(initial, initialSongs);
+  return setlist ? <LiveEditor key={setlist.id} setlist={setlist} songs={songs ?? initialSongs} sync={sync} /> : <SetlistUnavailable />;
 }
 
-export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; songs: SongOption[] }) {
+function LiveEditor({ setlist, songs, sync }: { setlist: SetlistDetail; songs: SongOption[]; sync: () => Promise<boolean> }) {
   const router = useRouter();
-  useRefreshOnShow();
   const { enqueue, error } = useSaveQueue();
-  const itemsRef = useRef<SetlistItem[]>(setlist.items);
-  const [items, setItems] = useState(setlist.items);
-  const [title, setTitle] = useState(setlist.title);
-  const [serviceDate, setServiceDate] = useState(setlist.serviceDate);
-  const [assignments, setAssignments] = useState(setlist.assignments);
-  const savedAssignments = useRef(setlist.assignments);
-  const [notes, setNotes] = useState(setlist.notes);
+  const [, startItemChange] = useTransition();
+  const [items, updateItems] = useOptimistic(setlist.items, (items, update: ItemUpdate) => update(items));
+  const [drafts, setDrafts] = useState<Partial<Record<Field, FieldDraft>>>({});
   const [songId, setSongId] = useState(songs[0]?.id ?? "");
   const [selectedItemId, setSelectedItemId] = useState(setlist.items[0]?.id);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -79,85 +54,96 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   const playlistHref = youtubePlaylistHref(items.map((item) => item.youtubeUrl));
   const missingVideos = items.filter((item) => !youtubeVideoId(item.youtubeUrl)).length;
   const item = items.find((entry) => entry.id === selectedItemId) ?? items[0];
+  const songToAdd = songs.find((song) => song.id === songId)?.id ?? songs[0]?.id ?? "";
 
-  useEffect(() => {
-    setItems((current) => {
-      const next = withLatestSongs(current, setlist.items);
-      itemsRef.current = next;
-      return next;
-    });
-  }, [setlist]);
-
-  function commit(next: SetlistItem[]) {
-    itemsRef.current = next;
-    setItems(next);
+  function serverValue(field: Field) {
+    return isSetlistAssignment(field) ? setlist.assignments[field] ?? "" : setlist[field];
   }
 
-  function meta(next: Partial<SetlistMeta> = {}): SetlistMeta {
+  function draftField(field: Field, value: string) {
+    const draft = { value, base: drafts[field]?.base ?? serverValue(field) };
+    setDrafts((current) => ({ ...current, [field]: draft }));
+    return draft;
+  }
+
+  async function saveField(field: Field, draft = drafts[field]) {
+    if (!draft || draft.pending) return;
+    if (draft.value === draft.base) {
+      setDrafts((current) => ({ ...current, [field]: undefined }));
+      return;
+    }
+    setDrafts((current) => ({ ...current, [field]: { ...draft, pending: true, error: undefined } }));
+    const result = await enqueue(() => isSetlistAssignment(field)
+      ? setSetlistAssignment(setlist.id, field, draft.value, draft.base)
+      : updateSetlistMeta(setlist.id, field, draft.value, draft.base), false);
+    setDrafts((current) => ({
+      ...current,
+      [field]: result.ok ? undefined : { ...draft, error: result.message },
+    }));
+    if (!result.ok) void sync();
+  }
+
+  function fieldFeedback(field: Field) {
+    const draft = drafts[field];
+    if (!draft?.error) return null;
+    return (
+      <div className="mt-1 space-y-2">
+        <p role="alert" className="text-sm text-danger">{draft.error}</p>
+        {draft.base !== serverValue(field) && (
+          <p className="text-sm text-muted">저장된 값 · {serverValue(field) || "비어 있음"}</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button tone="ghost" onClick={() => setDrafts((current) => ({ ...current, [field]: undefined }))}>저장된 값 사용</Button>
+          <Button tone="ghost" onClick={() => void saveField(field, { ...draft, base: serverValue(field) })}>내 수정 저장</Button>
+        </div>
+      </div>
+    );
+  }
+
+  function editField(field: Field) {
     return {
-      id: setlist.id,
-      title: next.title ?? title,
-      serviceDate: next.serviceDate ?? serviceDate,
-      notes: next.notes ?? notes,
+      value: drafts[field]?.value ?? serverValue(field),
+      readOnly: drafts[field]?.pending,
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => draftField(field, event.target.value),
+      onBlur: () => { if (!drafts[field]?.error) void saveField(field); },
     };
   }
 
   function assignmentField(role: SetlistAssignment, label: string) {
     return (
-      <label key={role} className="block">
-        <span className="mb-1 block text-sm text-muted">{label}</span>
-        <input
-          className="field"
-          maxLength={SETLIST_ASSIGNMENT_NAME_LIMIT}
-          value={assignments[role] ?? ""}
-          onChange={(event) => {
-            const name = event.target.value;
-            setAssignments((current) => ({ ...current, [role]: name }));
-          }}
-          onBlur={(event) => {
-            const name = event.target.value.trim();
-            setAssignments((current) => ({ ...current, [role]: name }));
-            enqueue(async () => {
-              if (name === (savedAssignments.current[role] ?? "")) return { ok: true, data: null };
-              const result = await setSetlistAssignment(setlist.id, role, name);
-              if (result.ok) savedAssignments.current = { ...savedAssignments.current, [role]: name };
-              return result;
-            });
-          }}
-        />
-      </label>
+      <div key={role}>
+        <label className="block">
+          <span className="mb-1 block text-sm text-muted">{label}</span>
+          <input className="field" maxLength={SETLIST_ASSIGNMENT_NAME_LIMIT} {...editField(role)} />
+        </label>
+        {fieldFeedback(role)}
+      </div>
     );
   }
 
+  function saveItems(task: () => Promise<ActionResult<unknown>>, update?: ItemUpdate) {
+    const result = enqueue(task);
+    startItemChange(async () => {
+      if (update) updateItems(update);
+      if (!(await result).ok) void sync();
+    });
+    return result;
+  }
+
   function move(fromId: string, toId: string) {
-    enqueue(async () => {
-      const current = itemsRef.current;
-      const from = current.findIndex((entry) => entry.id === fromId);
-      const to = current.findIndex((entry) => entry.id === toId);
-      if (from < 0 || to < 0) return { ok: false, message: "순서를 저장하지 못했습니다." };
-      const next = arrayMove(current, from, to);
-      commit(next);
-
-      function restoreOrder() {
-        const byId = new Map(itemsRef.current.map((entry) => [entry.id, entry]));
-        commit(current.map((entry) => byId.get(entry.id) ?? entry));
-      }
-
-      try {
-        const result = await reorderSetlistItems(setlist.id, next.map((entry) => entry.id));
-        if (!result.ok) restoreOrder();
-        return result;
-      } catch (error) {
-        restoreOrder();
-        throw error;
-      }
+    const from = items.findIndex((entry) => entry.id === fromId);
+    const to = items.findIndex((entry) => entry.id === toId);
+    if (from < 0 || to < 0) return;
+    const expected = items.map((entry) => entry.id);
+    const ordered = arrayMove(expected, from, to);
+    saveItems(() => reorderSetlistItems(setlist.id, ordered, expected), (latest) => {
+      if (latest.length !== expected.length || latest.some((entry, index) => entry.id !== expected[index])) return latest;
+      return arrayMove(latest, from, to);
     });
   }
 
-  async function saveSongMemo(id: string, notes: string) {
-    const result = await setItemNotes(id, notes);
-    if (result.ok) commit(itemsRef.current.map((entry) => entry.id === id ? { ...entry, notes } : entry));
-    return result;
+  function saveSongMemo(id: string, notes: string, expected: string) {
+    return enqueue(() => setItemNotes(id, notes, expected), false);
   }
 
   return (
@@ -165,7 +151,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
       <PageHeader
         divider={false}
         eyebrow="콘티"
-        title={title || "제목 없음"}
+        title={(drafts.title?.value ?? setlist.title) || "제목 없음"}
         description="곡마다 키와 순서를 바꾸면 바로 저장됩니다."
         actions={
           <>
@@ -206,38 +192,34 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
       ) : null}
 
       <section className="grid gap-4 wide:grid-cols-2">
-        <label className="block wide:col-span-2">
-          <span className="mb-1 block text-sm text-muted">제목</span>
-          <input
-            className="field"
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            onBlur={() => enqueue(() => updateSetlistMeta(meta()))}
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">날짜</span>
-          <input
-            className="field"
-            type="date"
-            value={serviceDate}
-            onChange={(event) => {
-              const nextDate = event.target.value;
-              setServiceDate(nextDate);
-              enqueue(() => updateSetlistMeta(meta({ serviceDate: nextDate })));
-            }}
-          />
-        </label>
+        <div className="wide:col-span-2">
+          <label className="block">
+            <span className="mb-1 block text-sm text-muted">제목</span>
+            <input className="field" {...editField("title")} />
+          </label>
+          {fieldFeedback("title")}
+        </div>
+        <div>
+          <label className="block">
+            <span className="mb-1 block text-sm text-muted">날짜</span>
+            <input
+              className="field"
+              type="date"
+              value={drafts.serviceDate?.value ?? setlist.serviceDate}
+              readOnly={drafts.serviceDate?.pending}
+              onChange={(event) => void saveField("serviceDate", draftField("serviceDate", event.target.value))}
+            />
+          </label>
+          {fieldFeedback("serviceDate")}
+        </div>
         {assignmentField("leader", "인도자")}
-        <label className="block wide:col-span-2">
-          <span className="mb-1 block text-sm text-muted">메모</span>
-          <textarea
-            className="field min-h-24"
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            onBlur={() => enqueue(() => updateSetlistMeta(meta()))}
-          />
-        </label>
+        <div className="wide:col-span-2">
+          <label className="block">
+            <span className="mb-1 block text-sm text-muted">메모</span>
+            <textarea className="field min-h-24" {...editField("notes")} />
+          </label>
+          {fieldFeedback("notes")}
+        </div>
         <section aria-labelledby="setlist-sessions" className="border-t border-line pt-4 wide:col-span-2">
           <h2 id="setlist-sessions" className="text-lg font-semibold">세션</h2>
           <div className="mt-3 grid grid-cols-2 gap-4 wide:grid-cols-3">
@@ -257,19 +239,16 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               label="추가할 곡"
               hideLabel
               className="wide:max-w-md wide:flex-1"
-              value={songId}
+              value={songToAdd}
               onChange={setSongId}
               options={songs.map((song) => ({ value: song.id, label: `${song.title}, ${song.originalKey}` }))}
             />
             <Button
               onClick={() => {
-                if (!songId) return;
+                if (!songToAdd) return;
                 enqueue(async () => {
-                  const result = await addSetlistItem(setlist.id, songId);
-                  if (result.ok) {
-                    commit([...itemsRef.current, result.data]);
-                    setSelectedItemId(result.data.id);
-                  }
+                  const result = await addSetlistItem(setlist.id, songToAdd);
+                  if (result.ok) setSelectedItemId(result.data.id);
                   return result;
                 });
               }}
@@ -313,18 +292,15 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                 disabledReason={item.sheets.some((sheet) => sheet.id === item.selectedSheetId && sheetKind(sheet.mime) === "image")
                   ? IMAGE_SHEET_KEY_LOCKED : undefined}
                 onChange={(key) => {
-                  commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, performanceKey: key } : entry)));
-                  enqueue(() => setItemKey(item.id, key));
+                  saveItems(() => setItemKey(item.id, key), (latest) => latest.map((entry) =>
+                    entry.id === item.id ? { ...entry, performanceKey: key } : entry,
+                  ));
                 }}
               />
             </div>
             <div className="mt-4 space-y-3">
               <SheetSelector sheets={item.sheets} value={item.selectedSheetId} onChange={(sheetId) => {
-                enqueue(async () => {
-                  const result = await setItemSheet(item.id, sheetId);
-                  if (result.ok) commit(itemsRef.current.map((entry) => entry.id === item.id ? { ...entry, ...result.data } : entry));
-                  return result;
-                });
+                saveItems(() => setItemSheet(item.id, sheetId));
               }} />
               <details open={openPreviews[item.id] ?? false} onToggle={(event) => {
                 const open = event.currentTarget.open;
@@ -340,9 +316,11 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
               <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}
-                  onChange={(flow) => {
-                    commit(itemsRef.current.map((entry) => (entry.id === item.id ? { ...entry, flow } : entry)));
-                    enqueue(() => setItemFlow(item.id, flow));
+                  onChange={async (flow) => {
+                    const result = await saveItems(() => setItemFlow(item.id, flow, item.flow), (latest) => latest.map((entry) =>
+                      entry.id === item.id ? { ...entry, flow } : entry,
+                    ));
+                    return result.ok;
                   }}
                 />
               </div>
@@ -350,13 +328,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Button
                 tone="danger"
-                onClick={() => {
-                  enqueue(async () => {
-                    const result = await removeSetlistItem(item.id);
-                    if (result.ok) commit(itemsRef.current.filter((entry) => entry.id !== item.id));
-                    return result;
-                  });
-                }}
+                onClick={() => saveItems(() => removeSetlistItem(item.id))}
               >
                 콘티에서 빼기
               </Button>
