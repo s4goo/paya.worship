@@ -336,7 +336,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
             </div>
             <div className="mt-4">
               <h3 className="text-sm font-semibold">파트 순서</h3>
-              <p className="mt-1 text-sm text-muted">파트를 추가한 뒤 아래 칩을 끌어 순서를 바꿉니다.</p>
+              <p className="mt-1 text-sm text-muted">상자 안에서 파트를 끌어 순서를 바꿉니다.</p>
               <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}

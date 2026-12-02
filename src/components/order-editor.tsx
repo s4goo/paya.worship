@@ -113,7 +113,6 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
           </Button>
         ))}
       </div>
-      {flow.length === 0 ? <p className="text-sm text-muted">아직 순서가 없습니다.</p> : null}
       <DndContext
         id={dndId}
         sensors={sensors}
@@ -122,25 +121,31 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: { flow: Pa
         onDragCancel={() => setDraggingId(null)}
         onDragEnd={onDragEnd}
       >
-        <SortableContext items={flow.map((part) => part.id)} strategy={rectSortingStrategy}>
-          <ol aria-label="파트 순서" className="flex max-h-[6.75rem] flex-wrap content-start gap-2 overflow-y-auto overscroll-contain px-0.5">
-            {flow.map((part, index) => (
-              <SortablePart
-                key={part.id}
-                part={part}
-                index={index}
-                editingDraft={editingDraft}
-                memoId={editingPart?.id === part.id ? memoId : undefined}
-                onEditMemo={() => setMemoDraft((current) => current?.id === part.id ? null : { id: part.id, text: part.memo })}
-                onUpdate={updatePart}
-                onRemove={() => {
-                  if (editingPart?.id === part.id) setMemoDraft(null);
-                  onChange(flow.filter((entry) => entry.id !== part.id));
-                }}
-              />
-            ))}
-          </ol>
-        </SortableContext>
+        <div className="grid min-h-20 rounded-sm border border-line bg-menu p-3">
+          {flow.length === 0 ? (
+            <p className="self-center text-center text-sm text-muted">위에서 파트를 눌러 순서에 추가하세요.</p>
+          ) : (
+            <SortableContext items={flow.map((part) => part.id)} strategy={rectSortingStrategy}>
+              <ol aria-label="파트 순서" className="flex max-h-[6.75rem] flex-wrap content-start gap-2 overflow-y-auto overscroll-contain px-0.5">
+                {flow.map((part, index) => (
+                  <SortablePart
+                    key={part.id}
+                    part={part}
+                    index={index}
+                    editingDraft={editingDraft}
+                    memoId={editingPart?.id === part.id ? memoId : undefined}
+                    onEditMemo={() => setMemoDraft((current) => current?.id === part.id ? null : { id: part.id, text: part.memo })}
+                    onUpdate={updatePart}
+                    onRemove={() => {
+                      if (editingPart?.id === part.id) setMemoDraft(null);
+                      onChange(flow.filter((entry) => entry.id !== part.id));
+                    }}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          )}
+        </div>
         <DragOverlay dropAnimation={null}>
           {dragging && (
             <div aria-hidden="true" className="flex h-full items-center rounded-sm border border-ink bg-sheet px-3 text-sm font-semibold text-ink shadow-sm">
