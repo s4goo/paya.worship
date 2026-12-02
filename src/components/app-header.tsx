@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
-import { Button } from "@/components/button";
+
+const menuItemClass = "inline-flex min-h-11 items-center px-3 text-sm font-medium";
+const inactiveMenuItemClass = "text-muted hover:text-ink";
 
 const links = [
   { href: "/", label: "오늘" },
@@ -57,7 +59,7 @@ export function AppHeader({ version }: { version: string }) {
                     key={link.href}
                     href={link.href}
                     aria-current={active ? "page" : undefined}
-                    className={`inline-flex min-h-11 items-center px-3 text-sm font-medium ${active ? "text-ink" : "text-muted hover:text-ink"}`}
+                    className={`${menuItemClass} ${active ? "text-ink" : inactiveMenuItemClass}`}
                   >
                     <span>{link.label}</span>
                   </Link>
@@ -67,7 +69,9 @@ export function AppHeader({ version }: { version: string }) {
           </div>
         </div>
         <div className="app-account hidden tablet:block desktop:block">
-          <Button tone="ghost" className="min-h-11 whitespace-nowrap">로그인</Button>
+          <button type="button" className={`${menuItemClass} ${inactiveMenuItemClass} whitespace-nowrap`}>
+            로그인
+          </button>
         </div>
         <p className="app-version">{version}</p>
       </div>
