@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useOptimistic, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { setItemKey, setItemSheet } from "@/actions/setlists";
+import { FullscreenSheet } from "@/components/fullscreen-sheet";
 import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
 import { SelectedSheet } from "@/components/selected-sheet";
@@ -18,7 +19,7 @@ import { youtubeHref } from "@/lib/youtube";
 
 export type StageMode = "performance" | "practice";
 
-function PartOrder({ flow, children }: { flow: Part[]; children?: ReactNode }) {
+function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; children?: ReactNode; fullscreen?: boolean }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const memoId = useId();
   if (flow.length === 0 && !children) return null;
@@ -37,7 +38,7 @@ function PartOrder({ flow, children }: { flow: Part[]; children?: ReactNode }) {
     <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
       <div className="flex flex-wrap items-center gap-2">
         {groups.length > 0 && (
-          <ol role="list" className="flex flex-wrap gap-2">
+          <ol role="list" className={fullscreen ? "mt-2 flex min-w-0 gap-2 overflow-x-auto pb-1 [&>li]:shrink-0" : "flex flex-wrap gap-2"}>
             {groups.map(({ id, label, notes }) => {
               const expanded = id === openGroup?.id;
               return (
@@ -141,7 +142,8 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       const target = event.target;
-      if (target instanceof HTMLElement && target.closest('dialog[open], input, textarea, [role="combobox"]')) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (target instanceof HTMLElement && target.closest('input, textarea, [role="combobox"]')) return;
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
@@ -240,7 +242,17 @@ export function PresentView({ setlist, mode }: { setlist: SetlistDetail; mode: S
               ) : null}
               {!practice && selectedSheet && <p className="mt-2 text-sm text-muted">{sheetOptionLabel(selectedSheet)}</p>}
             </div>
-            <SelectedSheet sheet={selectedSheet} performanceKey={current.performanceKey} />
+            {selectedSheet ? (
+              <FullscreenSheet
+                key={`${current.id}:${selectedSheet.id}`}
+                sheet={selectedSheet}
+                sheets={current.sheets}
+                songTitle={current.songTitle}
+                performanceKey={current.performanceKey}
+              >
+                <PartOrder flow={current.flow} fullscreen />
+              </FullscreenSheet>
+            ) : <SelectedSheet performanceKey={current.performanceKey} />}
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button

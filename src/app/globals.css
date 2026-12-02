@@ -17,6 +17,10 @@
 @custom-variant phone (html[data-device="phone"] &);
 @custom-variant tablet (html[data-device="tablet"] &);
 @custom-variant desktop (html[data-device="desktop"] &);
+
+html:has(dialog.fullscreen-sheet[open]) {
+  overflow: hidden;
+}
 @custom-variant wide {
   html[data-device="tablet"] &,
   html[data-device="desktop"] & {
