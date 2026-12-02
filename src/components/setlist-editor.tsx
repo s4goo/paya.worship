@@ -106,6 +106,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
   return (
     <div className="space-y-6">
       <PageHeader
+        divider={false}
         eyebrow="콘티"
         title={title || "제목 없음"}
         description="곡마다 키와 순서를 바꾸면 바로 저장됩니다."
@@ -146,7 +147,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
         <p className="text-sm text-muted">유튜브 링크가 없는 {missingVideos}곡은 재생목록에서 빠집니다.</p>
       ) : null}
 
-      <section className="grid gap-4 border-t border-line pt-5 wide:grid-cols-2">
+      <section className="grid gap-4 wide:grid-cols-2">
         <label className="block wide:col-span-2">
           <span className="mb-1 block text-sm text-muted">제목</span>
           <input
