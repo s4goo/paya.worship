@@ -197,7 +197,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
       </section>
 
       <section className="border-t border-line pt-5">
-        <h2 className="text-lg font-semibold">곡 올리기</h2>
+        <h2 className="text-lg font-semibold">곡 추가</h2>
         {songs.length === 0 ? (
           <p className="mt-2 text-sm text-muted">
             먼저{" "}
@@ -208,7 +208,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
           </p>
         ) : (
           <div className="mt-3 flex flex-col gap-2 wide:flex-row wide:items-center">
-            <select className="field w-full wide:max-w-md" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
+            <select className="field min-w-0 wide:max-w-md wide:flex-1" value={songId} onChange={(event) => setSongId(event.target.value)} aria-label="추가할 곡">
               {songs.map((song) => (
                 <option key={song.id} value={song.id}>
                   {song.title}, {song.originalKey}
@@ -224,7 +224,7 @@ export function SetlistEditor({ setlist, songs }: { setlist: SetlistDetail; song
                   return result;
                 });
               }}
-              className="w-full wide:w-auto"
+              className="w-full shrink-0 whitespace-nowrap wide:w-auto"
             >
               콘티에 추가
             </Button>
