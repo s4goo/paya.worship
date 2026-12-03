@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 
 // 앞자리는 정식 출시, 둘째 자리는 큰 개선, 셋째 자리는 작은 수정이다.
 // a 뒤 숫자는 커밋 수다.
-const VERSION = "0.6.4";
+const VERSION = "0.6.5";
 
 export function appVersion() {
   let count = "0";

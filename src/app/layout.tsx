@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_KR } from "next/font/google";
 import { DEVICE_BOOT_SCRIPT } from "@/lib/device";
+import { MaintenanceWatch } from "@/components/maintenance-watch";
 import "./globals.css";
 
 const plex = IBM_Plex_Sans_KR({
@@ -31,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: DEVICE_BOOT_SCRIPT }} />
       </head>
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">{children}<MaintenanceWatch /></body>
     </html>
   );
 }

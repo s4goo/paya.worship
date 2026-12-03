@@ -86,7 +86,7 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 `;
 
-export function getDb() {
+export function getDbConnection() {
   if (!globalForDb.payaDb) {
     ensureDataDirs();
     const db = new DatabaseSync(path.join(dataRoot(), "paya.db"));
@@ -95,20 +95,30 @@ export function getDb() {
     db.exec(SCHEMA);
     globalForDb.payaDb = db;
   }
-  migrate(globalForDb.payaDb);
+  return globalForDb.payaDb;
+}
+
+export function isMaintenanceEnabled(db = getDbConnection()) {
+  return db.prepare("SELECT value FROM meta WHERE key = 'maintenance'").get()?.value === "1";
+}
+
+export function getDb() {
+  const db = getDbConnection();
+  if (isMaintenanceEnabled(db)) throw new Error("서비스 점검 중입니다.");
+  migrate(db);
   if (!globalForDb.payaSeeded) {
-    seedIfNeeded(globalForDb.payaDb);
+    seedIfNeeded(db);
     globalForDb.payaSeeded = true;
   }
   // Include the catalog format so hot reload also imports legacy XML as sheet rows.
   const revision = `named-sheets-v1:${sheetCatalogRevision()}`;
   // Re-read the catalog when a score file or song.json changes.
   if (globalForDb.payaSheetCatalogRevision !== revision) {
-    syncSheetCatalog(globalForDb.payaDb);
+    syncSheetCatalog(db);
     globalForDb.payaSheetCatalogRevision = revision;
   }
   // Pin a concrete sheet once for older setlist items that predate sheet selection.
-  globalForDb.payaDb.exec(`
+  db.exec(`
     UPDATE setlist_items SET selected_sheet_id = (
       SELECT s.id FROM sheets s JOIN setlist_items i ON i.song_id = s.song_id
       WHERE i.id = setlist_items.id
@@ -117,7 +127,7 @@ export function getDb() {
       LIMIT 1
     ) WHERE selected_sheet_id IS NULL
   `);
-  return globalForDb.payaDb;
+  return db;
 }
 
 function columnNames(db: DatabaseSync, table: string) {
