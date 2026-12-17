@@ -306,7 +306,7 @@ function LiveEditor({ setlist, songs, sync, inkRevision }: { setlist: SetlistDet
                 const open = event.currentTarget.open;
                 setOpenPreviews((current) => current[item.id] === open ? current : { ...current, [item.id]: open });
               }}>
-                <summary className="cursor-pointer py-2 text-sm text-muted">선택한 악보 미리보기</summary>
+                <summary className="cursor-pointer py-2 text-sm text-muted">선택한 악보 미리보기 및 편집</summary>
                 {openPreviews[item.id] && <EditableSheetPreview sheet={item.sheets.find((sheet) => sheet.id === item.selectedSheetId)} performanceKey={item.performanceKey} itemId={item.id} inkRevision={inkRevision} />}
               </details>
             </div>

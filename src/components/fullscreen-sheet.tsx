@@ -50,7 +50,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
             dialog.current?.showModal();
           }}
         >
-          악보 크게 보기
+          전체화면으로 악보 보기
         </Button>
       </div>
       {!open && <>{toolbar}<SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} showImageInfo={showImageInfo} /></>}
@@ -75,7 +75,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
             <header className="max-h-[35dvh] shrink-0 overflow-y-auto border-b border-line px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
               <div className="flex items-center justify-between gap-3">
                 <h2 id={titleId} className="min-w-0 break-words text-base font-semibold">{songTitle}</h2>
-                <Button tone="ghost" className="min-h-11 shrink-0" onClick={() => dialog.current?.close()}>크게 보기 닫기</Button>
+                <Button tone="ghost" className="min-h-11 shrink-0" onClick={() => dialog.current?.close()}>전체화면 닫기</Button>
               </div>
               {children}
               {toolbar}
