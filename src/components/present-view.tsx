@@ -9,6 +9,7 @@ import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
 import { SheetSelector } from "@/components/sheet-selector";
 import { SetlistUnavailable } from "@/components/setlist-unavailable";
+import { prepareStageSheet, stageSheetReady, warmNearbyStage } from "@/components/warm-stage";
 import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import { useSetlistUpdates } from "@/components/use-setlist-updates";
 import { useSetlistSelection } from "@/components/use-setlist-selection";
@@ -29,7 +30,7 @@ function PartOrder({ flow }: { flow: Part[] }) {
 
   const openGroup = groups.find(({ members }) => members[0].part.id === openId && members.some(({ part }) => part.memo));
   return (
-    <section aria-label="곡 순서" className="min-w-0 py-1">
+    <section aria-label="파트 순서" className="min-w-0 py-1">
       <ol role="list" className="flex flex-wrap items-end justify-center gap-y-2 text-center font-handwritten text-[clamp(1.35rem,2.7vw,2rem)] leading-none font-bold">
         {groups.map(({ label, members }, index) => {
           const id = members[0].part.id;
@@ -104,6 +105,44 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
   const selectedSheet = current?.sheets.find((sheet) => sheet.id === current.selectedSheetId);
   const imageSheet = selectedSheet != null && sheetKind(selectedSheet.mime) === "image";
   const practiceVideo = canEdit && current ? youtubeHref(current.youtubeUrl) : null;
+  const navToken = useRef(0);
+  const mounted = useRef(true);
+  const [preparing, setPreparing] = useState(false);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  useEffect(() => {
+    warmNearbyStage(items, songIndex, inkRevision);
+  }, [items, songIndex, inkRevision]);
+
+  const showSong = useCallback((index: number) => {
+    const item = items[index];
+    if (!item || index === songIndex) return;
+    const token = ++navToken.current;
+    const sheet = item.sheets.find((entry) => entry.id === item.selectedSheetId);
+    const finish = () => {
+      if (!mounted.current || navToken.current !== token) return;
+      setPreparing(false);
+      selectSong(item.id, index);
+    };
+    if (!sheet || stageSheetReady(item.id, sheet)) {
+      finish();
+      return;
+    }
+    setPreparing(true);
+    const timer = window.setTimeout(finish, 4_000);
+    void prepareStageSheet(item.id, sheet).catch(() => undefined).finally(() => {
+      window.clearTimeout(timer);
+      finish();
+    });
+  }, [items, selectSong, songIndex]);
+
+  const moveSong = useCallback((direction: -1 | 1) => {
+    showSong(Math.min(Math.max(songIndex + direction, 0), lastSongIndex));
+  }, [lastSongIndex, showSong, songIndex]);
 
   function changeSheet(sheetId: string) {
     if (!canEdit || !current) return;
@@ -121,11 +160,6 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
       }
     });
   }
-
-  const moveSong = useCallback((direction: -1 | 1) => {
-    const index = Math.min(Math.max(songIndex + direction, 0), lastSongIndex);
-    if (items[index]) selectSong(items[index].id, index);
-  }, [items, lastSongIndex, selectSong, songIndex]);
 
   const changeKey = useCallback((itemId: string, key: string) => {
     if (!canEdit || imageSheet) return;
@@ -230,7 +264,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => selectSong(item.id, index)}
+                  onClick={() => showSong(index)}
                   aria-current={active ? "true" : undefined}
                   className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left desktop:border-b-0 desktop:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >
@@ -245,10 +279,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
           </aside>
           <section className="flex min-w-0 flex-1 flex-col px-4 py-5 wide:px-8">
             <div className="mb-4">
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                <h2 className="max-w-full shrink-0 pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
-                {canEdit && <PracticeOrderButton key={current.id} itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
-              </div>
+              <h2 className="max-w-full pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
               {!sessionView && current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
               {canEdit ? (
                 <div className="mt-3 space-y-2">
@@ -290,9 +321,12 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
               songIndex={songIndex}
               songCount={items.length}
               onMoveSong={moveSong}
+              preparing={preparing}
               partOrder={current.flow.length > 0 ? <PartOrder key={current.id} flow={current.flow} /> : undefined}
+              orderEditor={canEdit ? <PracticeOrderButton key={current.id} itemId={current.id} songTitle={current.songTitle} flow={current.flow} /> : undefined}
             />
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              {preparing ? <p role="status" className="pb-2 text-center text-sm text-muted">다음 악보를 불러오는 중</p> : null}
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button
                   type="button"

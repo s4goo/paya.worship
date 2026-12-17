@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { loadScoreXml, peekScoreXml } from "@/components/sheet-cache";
 import { signedSemitoneDelta } from "@/lib/transpose";
 
 function fitScore(svg: SVGSVGElement, fitHeight = false) {
@@ -38,11 +39,11 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false
     setError(null);
 
     (async () => {
-      let xml = xmlRef.current?.songId === sourceId ? xmlRef.current.xml : "";
+      let xml = xmlRef.current?.songId === sourceId ? xmlRef.current.xml : peekScoreXml(sourceUrl) ?? "";
       if (!xml) {
-        const response = await fetch(sourceUrl);
-        if (!response.ok) throw new Error("missing");
-        xml = await response.text();
+        const loaded = await loadScoreXml(sourceUrl, "visible");
+        if (!loaded) throw new Error("missing");
+        xml = loaded;
         if (cancelled) return;
         xmlRef.current = { songId: sourceId, xml };
       }

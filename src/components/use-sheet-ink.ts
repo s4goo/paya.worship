@@ -45,8 +45,74 @@ function saveFailure(status: number): Failure {
   return { message: "서버에 필기를 저장하지 못했어요.", retryable: status >= 500 || status === 429 };
 }
 
+const inkCache = new Map<string, Snapshot>();
+const inkInflight = new Map<string, Promise<Snapshot | null>>();
+const warmedInkEpoch = new Map<string, number>();
+
+export function sheetInkUrl(itemId: string, sheetId: string) {
+  return `/api/setlists/ink?item=${itemId}&sheet=${sheetId}`;
+}
+
+export function peekSheetInk(url: string) {
+  return inkCache.get(url);
+}
+
+function rememberInk(url: string, snapshot: Snapshot) {
+  const previous = inkCache.get(url);
+  if (previous && snapshot.revision < previous.revision) return previous;
+  inkCache.set(url, snapshot);
+  return snapshot;
+}
+
+async function fetchInk(url: string): Promise<Snapshot | null> {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) return null;
+  const strokes: unknown = await response.json();
+  if (!Array.isArray(strokes)) return null;
+  return rememberInk(url, {
+    revision: responseRevision(response),
+    etag: response.headers.get("ETag"),
+    strokes,
+  });
+}
+
+function requestInk(url: string, epoch?: number) {
+  const pending = inkInflight.get(url);
+  if (pending) return pending;
+  const job = fetchInk(url).then((snapshot) => {
+    if (snapshot && epoch !== undefined) warmedInkEpoch.set(url, epoch);
+    return snapshot;
+  }).catch(() => null);
+  inkInflight.set(url, job);
+  void job.finally(() => {
+    if (inkInflight.get(url) === job) inkInflight.delete(url);
+  });
+  return job;
+}
+
+export function loadSheetInk(url: string) {
+  const cached = inkCache.get(url);
+  if (cached) return Promise.resolve(cached);
+  return requestInk(url);
+}
+
+export function warmSheetInk(itemId: string, sheetId: string, epoch = 0) {
+  const url = sheetInkUrl(itemId, sheetId);
+  if (warmedInkEpoch.get(url) === epoch && inkCache.has(url)) return;
+  const pending = inkInflight.get(url);
+  if (pending) {
+    void pending.then((snapshot) => {
+      if (snapshot) warmedInkEpoch.set(url, epoch);
+    }).finally(() => {
+      if (warmedInkEpoch.get(url) !== epoch) warmSheetInk(itemId, sheetId, epoch);
+    });
+    return;
+  }
+  void requestInk(url, epoch);
+}
+
 export function useSheetInk(scope: SheetInkScope | undefined, revision: number) {
-  const url = scope ? `/api/setlists/ink?item=${scope.itemId}&sheet=${scope.sheetId}` : undefined;
+  const url = scope ? sheetInkUrl(scope.itemId, scope.sheetId) : undefined;
   const [snapshots, setSnapshots] = useState<Record<string, Snapshot>>({});
   const saved = useRef(new Map<string, Snapshot>());
   const queue = useRef<PendingEdit[]>([]);
@@ -141,8 +207,39 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
   useEffect(() => {
     if (!url) return;
     let request: AbortController | undefined;
+    function applyInk(next: Snapshot) {
+      if (!url) return;
+      const stored = rememberInk(url, next);
+      if (stored.revision < (saved.current.get(url)?.revision ?? -1)) return;
+      saved.current.set(url, stored);
+      setSnapshots((current) => ({ ...current, [url]: stored }));
+      setReadError(undefined);
+      updateQueue((current) => current.filter((entry) =>
+        entry.url !== url || typeof entry.state !== "number" || entry.state > stored.revision));
+    }
+
     function read(poll = false) {
       if (!url || request) return;
+      if (!poll) {
+        const pending = inkInflight.get(url);
+        if (pending) {
+          const controller = new AbortController();
+          request = controller;
+          void pending.then((snapshot) => {
+            if (controller.signal.aborted) return;
+            if (!snapshot) {
+              inkInflight.delete(url);
+              if (request === controller) request = undefined;
+              read(false);
+              return;
+            }
+            applyInk(snapshot);
+          }).finally(() => {
+            if (request === controller) request = undefined;
+          });
+          return;
+        }
+      }
       const controller = new AbortController();
       request = controller;
       const etag = saved.current.get(url)?.etag;
@@ -156,18 +253,15 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
           return;
         }
         if (!response.ok) throw new Error("Ink unavailable");
+        const strokes: unknown = await response.json();
+        if (!Array.isArray(strokes)) throw new Error("Invalid ink snapshot");
         const next: Snapshot = {
           revision: responseRevision(response),
           etag: response.headers.get("ETag"),
-          strokes: await response.json(),
+          strokes,
         };
-        if (!Array.isArray(next.strokes)) throw new Error("Invalid ink snapshot");
-        if (controller.signal.aborted || next.revision < (saved.current.get(url)?.revision ?? -1)) return;
-        saved.current.set(url, next);
-        setSnapshots((current) => ({ ...current, [url]: next }));
-        setReadError(undefined);
-        updateQueue((current) => current.filter((entry) =>
-          entry.url !== url || typeof entry.state !== "number" || entry.state > next.revision));
+        if (controller.signal.aborted) return;
+        applyInk(next);
       }).catch(() => {
         if (!controller.signal.aborted) setReadError(url);
       }).finally(() => {
@@ -178,6 +272,8 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
     function readVisible() {
       if (!document.hidden) read();
     }
+    const cached = peekSheetInk(url);
+    if (cached && cached.revision >= (saved.current.get(url)?.revision ?? -1)) saved.current.set(url, cached);
     read();
     // Poll only the visible page when a live notification is lost.
     const timer = window.setInterval(() => {
@@ -195,7 +291,11 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
     };
   }, [url, revision, refresh, updateQueue]);
 
-  const snapshot = url ? snapshots[url] : undefined;
+  const cachedInk = url ? peekSheetInk(url) : undefined;
+  const storedInk = url ? snapshots[url] : undefined;
+  const snapshot = storedInk && cachedInk
+    ? (storedInk.revision >= cachedInk.revision ? storedInk : cachedInk)
+    : storedInk ?? cachedInk;
   const savedRevision = snapshot?.revision ?? -1;
   const active = pending.filter((entry) => entry.url === url && (typeof entry.state !== "number" || entry.state > savedRevision));
   const visible = new Map(snapshot?.strokes.map((stroke) => [stroke.id, stroke]));

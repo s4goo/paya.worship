@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ScoreView } from "@/components/score-view";
-import { ImageInkToolbar, ImageSheetInk, useInkTools, type InkControls, type InkMode } from "@/components/image-sheet-ink";
+import { ImageInkToolbar, ImageSheetInk, SheetImage, useInkTools, type InkControls, type InkMode } from "@/components/image-sheet-ink";
+import { usePreparedSheetImage } from "@/components/use-prepared-sheet-image";
 import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
@@ -14,17 +15,24 @@ export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, mark
   markup?: { ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void };
 }) {
   const image = sheet && sheetKind(sheet.mime) === "image" ? sheet : undefined;
+  const prepared = usePreparedSheetImage(image?.id);
   let score;
   if (!sheet) {
     score = <p className={`text-sm text-muted ${fitToScreen ? "p-4" : ""}`}>표시할 악보를 선택해 주세요.</p>;
   } else if (!image) {
     score = <ScoreView sheetId={sheet.id} songId={sheet.songId} fromKey={sheet.sheetKey} toKey={performanceKey} fitToScreen={fitToScreen} />;
   } else if (markup) {
-    score = <ImageSheetInk key={image.id} sheet={image} fitToScreen={fitToScreen} {...markup} />;
+    score = <ImageSheetInk key={image.id} sheet={image} prepared={prepared} fitToScreen={fitToScreen} {...markup} />;
   } else {
     score = (
-        /* eslint-disable-next-line @next/next/no-img-element */
-        <img src={`/api/sheets/${image.id}`} alt={sheetOptionLabel(image)} draggable={fitToScreen ? false : undefined} className={fitToScreen ? "h-full w-full object-contain" : "h-auto w-full border border-line object-contain"} />
+      <SheetImage
+        prepared={prepared}
+        sheetId={image.id}
+        label={sheetOptionLabel(image)}
+        fitToScreen={fitToScreen}
+        draggable={fitToScreen ? false : undefined}
+        className={fitToScreen ? "h-full w-full object-contain" : "h-auto w-full border border-line object-contain"}
+      />
     );
   }
 

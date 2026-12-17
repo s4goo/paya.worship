@@ -8,7 +8,7 @@ import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
-export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, partOrder }: {
+export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, partOrder, orderEditor, preparing = false }: {
   sheet?: Sheet;
   itemId: string;
   editableInk: boolean;
@@ -20,6 +20,8 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
   songCount: number;
   onMoveSong: (direction: -1 | 1) => void;
   partOrder?: ReactNode;
+  orderEditor?: ReactNode;
+  preparing?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -56,7 +58,19 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
       {!open && (
         <>
           {toolbar}
-          <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} showImageInfo={showImageInfo} beforeScore={partOrder} />
+          <SelectedSheet
+            key={itemId}
+            sheet={sheet}
+            performanceKey={performanceKey}
+            markup={markup}
+            showImageInfo={showImageInfo}
+            beforeScore={partOrder || orderEditor ? (
+              <div className="w-full">
+                {partOrder}
+                {orderEditor ? <div className="mt-2 flex justify-center">{orderEditor}</div> : null}
+              </div>
+            ) : undefined}
+          />
         </>
       )}
       <dialog
@@ -105,6 +119,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
               <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} fitToScreen markup={markup} beforeScore={partOrder} />
             </div>
             <footer className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-line px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+              {preparing ? <p role="status" className="col-span-3 text-center text-sm text-muted">다음 악보를 불러오는 중</p> : null}
               <Button tone="ghost" className="min-h-11 justify-self-start aria-disabled:opacity-40" aria-disabled={firstSong} onClick={() => onMoveSong(-1)}>이전 곡</Button>
               <p aria-live="polite" aria-label={`${songCount}곡 중 ${songIndex + 1}번째 곡`} className="text-sm text-muted tabular-nums">{songIndex + 1} / {songCount}</p>
               <Button tone="ghost" className="min-h-11 justify-self-end aria-disabled:opacity-40" aria-disabled={lastSong} onClick={() => onMoveSong(1)}>다음 곡</Button>

@@ -4,6 +4,7 @@ import { memo, useCallback, useId, useRef, useState, type PointerEvent } from "r
 import { Button } from "@/components/button";
 import { createId } from "@/lib/ids";
 import { INK_COLORS, INK_POINT_LIMIT, INK_SCALE, type InkPoint, type InkStroke, type InkTool } from "@/lib/sheet-ink";
+import type { PreparedImage } from "@/components/sheet-cache";
 import { sheetOptionLabel } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 import type { useSheetInk } from "@/components/use-sheet-ink";
@@ -131,10 +132,39 @@ const Stroke = memo(function Stroke({ stroke, height, erasing = false }: {
   );
 });
 
-export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk, detectPen }: {
-  sheet: Sheet; fitToScreen: boolean; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void;
+export function SheetImage({ prepared, sheetId, label, className, fitToScreen, draggable, onLoad }: {
+  prepared: PreparedImage | null | undefined;
+  sheetId: string;
+  label: string;
+  className: string;
+  fitToScreen: boolean;
+  draggable?: boolean;
+  onLoad?: (image: HTMLImageElement) => void;
 }) {
-  const [height, setHeight] = useState(0);
+  const src = prepared?.url ?? (prepared === null ? `/api/sheets/${sheetId}` : undefined);
+  if (!src) return null;
+  const aspectRatio = !fitToScreen && prepared && prepared.width > 0 ? `${prepared.width} / ${prepared.height}` : undefined;
+  return (
+    // Uploaded images keep their original dimensions. Preloaded songs use a local copy.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt={label}
+      draggable={draggable}
+      style={aspectRatio ? { aspectRatio } : undefined}
+      className={className}
+      ref={onLoad ? (node) => { if (node?.complete && node.naturalWidth) onLoad(node); } : undefined}
+      onLoad={onLoad ? (event) => onLoad(event.currentTarget) : undefined}
+    />
+  );
+}
+
+export function ImageSheetInk({ sheet, fitToScreen, prepared, ink, mode, color, fingerInk, detectPen }: {
+  sheet: Sheet; fitToScreen: boolean; prepared: PreparedImage | null | undefined; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void;
+}) {
+  const [measured, setMeasured] = useState(0);
+  const preparedHeight = prepared && prepared.width > 0 ? INK_SCALE * prepared.height / prepared.width : 0;
+  const height = preparedHeight || measured;
   const clipId = useId();
   const [draft, setDraft] = useState<InkStroke>();
   const active = useRef<{ pointerId: number; stroke: InkStroke } | undefined>(undefined);
@@ -143,7 +173,7 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
   const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
   const drawing = mode !== "view";
   const measureImage = useCallback((image: HTMLImageElement | null) => {
-    if (image?.naturalWidth) setHeight(INK_SCALE * image.naturalHeight / image.naturalWidth);
+    if (image?.naturalWidth) setMeasured(INK_SCALE * image.naturalHeight / image.naturalWidth);
   }, []);
 
   function stopFingerScroll() {
@@ -205,15 +235,14 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
       className={`relative isolate ${fitToScreen ? "h-full" : ""}`}
       onPointerEnter={(event) => { if (event.pointerType === "pen") detectPen(); }}
     >
-      {/* Uploaded images are stored with their original dimensions. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        ref={measureImage}
-        src={`/api/sheets/${sheet.id}`}
-        alt={sheetOptionLabel(sheet)}
+      <SheetImage
+        prepared={prepared}
+        sheetId={sheet.id}
+        label={sheetOptionLabel(sheet)}
+        fitToScreen={fitToScreen}
         draggable={false}
         className={fitToScreen ? "h-full w-full object-contain" : "h-auto w-full"}
-        onLoad={({ currentTarget }) => measureImage(currentTarget)}
+        onLoad={preparedHeight ? undefined : measureImage}
       />
       {height > 0 && (
         <svg

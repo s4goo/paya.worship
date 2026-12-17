@@ -36,7 +36,7 @@ export function PracticeOrderButton({ itemId, songTitle, flow }: { itemId: strin
         setError("");
         dialog.current?.showModal();
       }}>
-        순서 편집
+        파트 순서 편집
       </Button>
       <dialog
         ref={dialog}
@@ -46,7 +46,7 @@ export function PracticeOrderButton({ itemId, songTitle, flow }: { itemId: strin
         className="fixed inset-0 m-auto max-h-[85dvh] w-[min(36rem,94vw)] border border-line bg-sheet p-0 text-ink backdrop:bg-black/40"
       >
         <div className="flex max-h-[85dvh] flex-col">
-          <h3 id={titleId} className="border-b border-line p-4 text-lg font-semibold">{songTitle} 순서 편집</h3>
+          <h3 id={titleId} className="border-b border-line p-4 text-lg font-semibold">{songTitle} 파트 순서</h3>
           <fieldset disabled={saving} className="min-h-0 overflow-y-auto overscroll-contain p-4">
             {draft && <OrderEditor flow={draft} onChange={setDraft} editingDraft />}
           </fieldset>
