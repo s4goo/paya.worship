@@ -11,6 +11,29 @@ import type { useSheetInk } from "@/components/use-sheet-ink";
 export type InkControls = ReturnType<typeof useSheetInk>;
 export type InkMode = InkTool | "view" | "erase";
 
+type FingerScroll = {
+  pointerId: number;
+  startScreenY: number;
+  startScrollY: number;
+  screenY: number;
+  scale: number;
+  frame?: number;
+};
+
+function scrollToFinger(gesture: FingerScroll) {
+  const root = document.scrollingElement;
+  if (!root) return;
+  const requested = gesture.startScrollY + (gesture.startScreenY - gesture.screenY) / gesture.scale;
+  const limit = Math.max(0, root.scrollHeight - root.clientHeight);
+  const top = Math.min(limit, Math.max(0, requested));
+  if (top !== requested) {
+    // Reversing at either end should move the page immediately.
+    gesture.startScrollY = top;
+    gesture.startScreenY = gesture.screenY;
+  }
+  if (top !== window.scrollY) window.scrollTo({ top, behavior: "instant" });
+}
+
 export function useInkTools() {
   const [mode, setMode] = useState<InkMode>("view");
   const [color, setColor] = useState<string>(INK_COLORS[0].hex);
@@ -116,12 +139,18 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
   const [draft, setDraft] = useState<InkStroke>();
   const active = useRef<{ pointerId: number; stroke: InkStroke } | undefined>(undefined);
   const eraser = useRef<{ pointerId: number; lastX: number; lastY: number; ids: Set<string> } | undefined>(undefined);
-  const fingerScroll = useRef<{ pointerId: number; y: number } | undefined>(undefined);
+  const fingerScroll = useRef<FingerScroll | undefined>(undefined);
   const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
   const drawing = mode !== "view";
   const measureImage = useCallback((image: HTMLImageElement | null) => {
     if (image?.naturalWidth) setHeight(INK_SCALE * image.naturalHeight / image.naturalWidth);
   }, []);
+
+  function stopFingerScroll() {
+    const gesture = fingerScroll.current;
+    if (gesture?.frame !== undefined) window.cancelAnimationFrame(gesture.frame);
+    fingerScroll.current = undefined;
+  }
 
   function point(event: Pick<PointerEvent, "clientX" | "clientY">, matrix: DOMMatrix) {
     const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
@@ -195,13 +224,20 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
           onPointerDown={(event) => {
             if (event.pointerType === "pen") {
               detectPen();
-              fingerScroll.current = undefined;
+              stopFingerScroll();
             }
             if (mode === "view" || !event.isPrimary || event.button !== 0 || active.current || eraser.current) return;
             if (!fingerInk && event.pointerType === "touch") {
               if (!fitToScreen) {
                 event.currentTarget.setPointerCapture(event.pointerId);
-                fingerScroll.current = { pointerId: event.pointerId, y: event.clientY };
+                // Screen coordinates stay independent of the scroll and browser toolbar.
+                fingerScroll.current = {
+                  pointerId: event.pointerId,
+                  startScreenY: event.screenY,
+                  startScrollY: window.scrollY,
+                  screenY: event.screenY,
+                  scale: window.visualViewport?.scale || 1,
+                };
               }
               return;
             }
@@ -223,9 +259,14 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
           onPointerMove={(event) => {
             const scroll = fingerScroll.current;
             if (scroll?.pointerId === event.pointerId) {
-              // Keep browser panning disabled for pen strokes on the same surface.
-              window.scrollBy({ top: scroll.y - event.clientY, behavior: "instant" });
-              scroll.y = event.clientY;
+              scroll.screenY = event.screenY;
+              if (scroll.frame === undefined) {
+                const surface = event.currentTarget;
+                scroll.frame = window.requestAnimationFrame(() => {
+                  scroll.frame = undefined;
+                  if (fingerScroll.current === scroll && surface.isConnected) scrollToFinger(scroll);
+                });
+              }
               return;
             }
             if (eraser.current?.pointerId === event.pointerId) {
@@ -237,6 +278,13 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
             setDraft({ ...active.current.stroke });
           }}
           onPointerUp={(event) => {
+            const scroll = fingerScroll.current;
+            if (scroll?.pointerId === event.pointerId) {
+              stopFingerScroll();
+              scroll.screenY = event.screenY;
+              scrollToFinger(scroll);
+              return;
+            }
             if (eraser.current?.pointerId === event.pointerId) {
               eraseMarks(event);
               ink.erase([...eraser.current.ids]);
@@ -252,7 +300,7 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk,
             ink.add(stroke);
           }}
           onLostPointerCapture={(event) => {
-            if (fingerScroll.current?.pointerId === event.pointerId) fingerScroll.current = undefined;
+            if (fingerScroll.current?.pointerId === event.pointerId) stopFingerScroll();
             if (eraser.current?.pointerId === event.pointerId) {
               eraser.current = undefined;
               setErasePreview(undefined);
