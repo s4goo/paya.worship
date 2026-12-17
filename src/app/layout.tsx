@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_KR } from "next/font/google";
+import { Gaegu, IBM_Plex_Sans_KR } from "next/font/google";
 import { DEVICE_BOOT_SCRIPT } from "@/lib/device";
 import { MaintenanceWatch } from "@/components/maintenance-watch";
 import "./globals.css";
@@ -9,6 +9,13 @@ const plex = IBM_Plex_Sans_KR({
   subsets: ["latin"],
   variable: "--font-plex",
   display: "swap",
+});
+
+const gaegu = Gaegu({
+  weight: ["400", "700"],
+  variable: "--font-gaegu",
+  display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -28,7 +35,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" data-device="desktop" suppressHydrationWarning className={`${plex.variable} h-full antialiased`}>
+    <html lang="ko" data-device="desktop" suppressHydrationWarning className={`${plex.variable} ${gaegu.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: DEVICE_BOOT_SCRIPT }} />
       </head>

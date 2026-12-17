@@ -8,7 +8,7 @@ import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
-export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, children }: {
+export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, partOrder }: {
   sheet?: Sheet;
   itemId: string;
   editableInk: boolean;
@@ -19,7 +19,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
   songIndex: number;
   songCount: number;
   onMoveSong: (direction: -1 | 1) => void;
-  children: ReactNode;
+  partOrder?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
@@ -53,7 +53,12 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
           전체화면으로 악보 보기
         </Button>
       </div>
-      {!open && <>{toolbar}<SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} showImageInfo={showImageInfo} /></>}
+      {!open && (
+        <>
+          {toolbar}
+          <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} showImageInfo={showImageInfo} beforeScore={partOrder} />
+        </>
+      )}
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
@@ -77,7 +82,6 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
                 <h2 id={titleId} className="min-w-0 break-words text-base font-semibold">{songTitle}</h2>
                 <Button tone="ghost" className="min-h-11 shrink-0" onClick={() => dialog.current?.close()}>전체화면 닫기</Button>
               </div>
-              {children}
               {toolbar}
             </header>
             <div
@@ -98,7 +102,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
                 if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) onMoveSong(dx < 0 ? 1 : -1);
               }}
             >
-              <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} fitToScreen markup={markup} />
+              <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} fitToScreen markup={markup} beforeScore={partOrder} />
             </div>
             <footer className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-line px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <Button tone="ghost" className="min-h-11 justify-self-start aria-disabled:opacity-40" aria-disabled={firstSong} onClick={() => onMoveSong(-1)}>이전 곡</Button>

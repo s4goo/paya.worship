@@ -6,6 +6,7 @@ export type Part = {
   type: SectionType;
   number: number | null;
   memo: string;
+  scoreNote?: string;
 };
 
 export type LegacySection = {
@@ -21,6 +22,7 @@ export const PART_OPTIONS = [
   { type: "verse", number: 2, label: "V2" },
   { type: "verse", number: 3, label: "V3" },
   { type: "verse", number: 4, label: "V4" },
+  { type: "prechorus", number: null, label: "PC" },
   { type: "chorus", number: null, label: "C" },
   { type: "chorus", number: 1, label: "C1" },
   { type: "chorus", number: 2, label: "C2" },
@@ -34,6 +36,12 @@ export const PART_OPTIONS = [
 ] as const satisfies readonly (Pick<Part, "type" | "number"> & { label: string })[];
 
 export const PART_MEMO_LIMIT = 500;
+export const PART_SCORE_NOTE_LIMIT = 15;
+const noteSegmenter = typeof Intl.Segmenter === "function" ? new Intl.Segmenter("ko") : undefined;
+
+export function scoreNoteLength(note: string) {
+  return noteSegmenter ? Array.from(noteSegmenter.segment(note)).length : Array.from(note).length;
+}
 
 function partOption(type: SectionType, number: number | null) {
   return PART_OPTIONS.find((option) => option.type === type && option.number === number);
@@ -65,6 +73,36 @@ export function groupConsecutiveParts(flow: readonly Part[]) {
   return groups;
 }
 
+export function sheetPartGroups(flow: readonly Part[]) {
+  const groups: { label: string; members: { part: Part; repeat: number | null }[] }[] = [];
+  for (const parts of groupConsecutiveParts(flow)) {
+    const [part] = parts;
+    const label = partLabel(part);
+    if (parts.length > 1) {
+      const members = parts.map((entry, index) => ({ part: entry, repeat: index + 1 }));
+      if (members.filter(({ part }) => part.scoreNote?.trim()).length > 1) {
+        for (const member of members) groups.push({ label, members: [member] });
+      } else {
+        groups.push({ label: `${label}×${parts.length}`, members });
+      }
+      continue;
+    }
+
+    const previous = groups.at(-1);
+    const last = previous?.members.at(-1);
+    const member = { part, repeat: null };
+    if (part.type === "verse" && part.number !== null && !part.memo && !part.scoreNote?.trim()
+      && previous && last?.part.type === "verse" && last.part.number === part.number - 1
+      && last.repeat === null && !last.part.memo && !last.part.scoreNote?.trim()) {
+      previous.label += `,${part.number}`;
+      previous.members.push(member);
+    } else {
+      groups.push({ label, members: [member] });
+    }
+  }
+  return groups;
+}
+
 export function createPart(type: SectionType, number: number | null = null): Part {
   return { id: createId(), type, number: partNumber(type, number), memo: "" };
 }
@@ -85,6 +123,10 @@ export function invalidPartMessage(parts: Part[]) {
     if (partNumber(part.type, part.number) !== part.number) return "파트 번호를 확인해 주세요.";
     if (typeof part.memo !== "string") return "순서 메모를 확인해 주세요.";
     if (part.memo.length > PART_MEMO_LIMIT) return `순서 메모는 ${PART_MEMO_LIMIT}자 이하로 적어 주세요.`;
+    if (part.scoreNote !== undefined && (typeof part.scoreNote !== "string"
+      || /[\r\n\u2028\u2029]/.test(part.scoreNote) || scoreNoteLength(part.scoreNote) > PART_SCORE_NOTE_LIMIT)) {
+      return `악보 위 노트는 공백 포함 ${PART_SCORE_NOTE_LIMIT}자 이하로 한 줄에 적어 주세요.`;
+    }
   }
   return null;
 }
@@ -127,12 +169,14 @@ export function readParts(raw: unknown, legacy: LegacySection[] = []): Part[] {
   const parts: Part[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const record = item as { id?: unknown; type?: unknown; number?: unknown; memo?: unknown };
+    const record = item as { id?: unknown; type?: unknown; number?: unknown; memo?: unknown; scoreNote?: unknown };
     if (typeof record.id !== "string" || typeof record.type !== "string" || !isSectionType(record.type)) continue;
     const number =
       record.number === null || typeof record.number === "number" ? record.number : defaultPartNumber(record.type);
     const memo = typeof record.memo === "string" ? record.memo : "";
-    parts.push({ id: record.id, type: record.type, number: partNumber(record.type, number), memo });
+    const part: Part = { id: record.id, type: record.type, number: partNumber(record.type, number), memo };
+    if (typeof record.scoreNote === "string") part.scoreNote = record.scoreNote;
+    parts.push(part);
   }
   return uniqueIds(parts);
 }

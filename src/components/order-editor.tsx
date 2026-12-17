@@ -7,7 +7,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
 import { PencilIcon } from "@/components/pencil-icon";
-import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, type Part } from "@/lib/parts";
+import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, PART_SCORE_NOTE_LIMIT, partLabel, scoreNoteLength, type Part } from "@/lib/parts";
 
 const partOptions = PART_OPTIONS.map(({ label }) => ({ value: label, label }));
 const chipButton = "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-sm hover:bg-wash hover:text-ink focus-visible:-outline-offset-2";
@@ -58,13 +58,13 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
         type="button"
         className={`${chipButton} relative text-muted`}
         onClick={onEditMemo}
-        aria-label={`${description} 파트 메모 편집`}
+        aria-label={`${description} 파트 노트 편집`}
         aria-expanded={Boolean(memoId)}
         aria-controls={memoId}
-        title={part.memo ? "파트 메모 편집" : "파트 메모 추가"}
+        title="파트 노트 편집"
       >
         <PencilIcon />
-        {part.memo && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-sm bg-ink" />}
+        {(part.scoreNote?.trim() || part.memo) && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-sm bg-ink" />}
       </button>
       <button type="button" className={`${chipButton} text-muted`} onClick={onRemove} aria-label={`${description} 파트 빼기`} title="파트 빼기">
         <span aria-hidden="true" className="text-lg leading-none">×</span>
@@ -80,14 +80,18 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
 }) {
   const dndId = useId();
   const memoId = useId();
-  const memoField = useRef<HTMLTextAreaElement>(null);
+  const noteCountId = useId();
+  const noteField = useRef<HTMLInputElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [memoDraft, setMemoDraft] = useState<{ part: Part; text: string } | null>(null);
+  const [memoDraft, setMemoDraft] = useState<{ part: Part; text: string; scoreNote: string } | null>(null);
   const [savingMemo, setSavingMemo] = useState(false);
   const dragging = flow.find((part) => part.id === draggingId);
   const editingPart = flow.find((part) => part.id === memoDraft?.part.id);
   const editingPartId = memoDraft?.part.id;
-  const memoChangedRemotely = memoDraft && editingPart?.memo !== memoDraft.part.memo;
+  const memoChangedRemotely = memoDraft && (editingPart?.memo !== memoDraft.part.memo || editingPart?.scoreNote !== memoDraft.part.scoreNote);
+  const scoreNote = (editingDraft && editingPart ? editingPart.scoreNote : memoDraft?.scoreNote) ?? "";
+  const noteLength = scoreNoteLength(scoreNote);
+  const noteTooLong = noteLength > PART_SCORE_NOTE_LIMIT;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 6 } }),
@@ -95,7 +99,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
   );
 
   useEffect(() => {
-    if (editingPartId) memoField.current?.focus();
+    if (editingPartId) noteField.current?.focus();
   }, [editingPartId]);
 
   function onDragEnd({ active, over }: DragEndEvent) {
@@ -141,7 +145,11 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
                     editingDraft={editingDraft}
                     memoId={editingPart?.id === part.id ? memoId : undefined}
                     onEditMemo={() => {
-                      if (!savingMemo) setMemoDraft((current) => current?.part.id === part.id ? null : { part, text: part.memo });
+                      if (!savingMemo) setMemoDraft((current) => current?.part.id === part.id ? null : {
+                        part,
+                        text: part.memo,
+                        scoreNote: part.scoreNote ?? "",
+                      });
                     }}
                     onUpdate={updatePart}
                     onRemove={() => {
@@ -165,9 +173,26 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
       {memoDraft && (
         <div id={memoId} className="max-w-lg space-y-2 rounded-sm border border-line bg-sheet p-3">
           <label className="block">
-            <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart ?? memoDraft.part)} 파트 메모</span>
+            <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart ?? memoDraft.part)} 악보 위 노트</span>
+            <input
+              ref={noteField}
+              className="field"
+              aria-describedby={noteCountId}
+              aria-invalid={noteTooLong}
+              value={scoreNote}
+              readOnly={savingMemo}
+              onChange={(event) => editingDraft && editingPart
+                ? updatePart({ ...editingPart, scoreNote: event.target.value })
+                : setMemoDraft({ ...memoDraft, scoreNote: event.target.value })}
+            />
+          </label>
+          <p id={noteCountId} className={`text-xs ${noteTooLong ? "text-danger" : "text-muted"}`}>
+            공백 포함 {noteLength}/{PART_SCORE_NOTE_LIMIT}자
+          </p>
+          <details className="text-sm">
+            <summary className="cursor-pointer py-2 text-muted">파트 메모</summary>
             <textarea
-              ref={memoField}
+              aria-label={`${partLabel(editingPart ?? memoDraft.part)} 파트 메모`}
               className="field"
               rows={2}
               maxLength={PART_MEMO_LIMIT}
@@ -177,7 +202,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
                 ? updatePart({ ...editingPart, memo: event.target.value })
                 : setMemoDraft({ ...memoDraft, text: event.target.value })}
             />
-          </label>
+          </details>
           {!editingDraft && memoChangedRemotely && !savingMemo && (
             <p role="alert" className="text-sm text-danger">
               {editingPart ? "다른 기기에서 이 메모를 수정했습니다. 작성 중인 메모를 복사한 뒤 다시 열어 주세요." : "이 파트가 삭제됐습니다. 작성 중인 메모는 복사할 수 있습니다."}
@@ -185,16 +210,16 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
           )}
           <div className="flex gap-2">
             {!editingDraft && (
-              <Button className="min-h-11" disabled={savingMemo || Boolean(memoChangedRemotely)} onClick={async () => {
+              <Button className="min-h-11" disabled={savingMemo || noteTooLong || Boolean(memoChangedRemotely)} onClick={async () => {
                 if (!editingPart) return;
                 const memo = memoDraft.text.trim();
-                if (memo === editingPart.memo) {
+                if (memo === editingPart.memo && scoreNote === (editingPart.scoreNote ?? "")) {
                   setMemoDraft(null);
                   return;
                 }
                 setSavingMemo(true);
                 try {
-                  if (await updatePart({ ...editingPart, memo }) !== false) setMemoDraft(null);
+                  if (await updatePart({ ...editingPart, memo, scoreNote }) !== false) setMemoDraft(null);
                 } finally {
                   setSavingMemo(false);
                 }

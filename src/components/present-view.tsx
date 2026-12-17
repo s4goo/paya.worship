@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { setItemKey, setItemSheet } from "@/actions/setlists";
 import { Button } from "@/components/button";
@@ -13,7 +13,7 @@ import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet
 import { useSetlistUpdates } from "@/components/use-setlist-updates";
 import { useSetlistSelection } from "@/components/use-setlist-selection";
 import { formatServiceDate } from "@/lib/format";
-import { groupConsecutiveParts, partLabel, type Part } from "@/lib/parts";
+import { sheetPartGroups, type Part } from "@/lib/parts";
 
 import { stepKey } from "@/lib/transpose";
 import type { SetlistDetail } from "@/lib/types";
@@ -21,66 +21,56 @@ import { youtubeHref } from "@/lib/youtube";
 
 export type StageMode = "performance" | "practice";
 
-function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; children?: ReactNode; fullscreen?: boolean }) {
+function PartOrder({ flow }: { flow: Part[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const memoId = useId();
-  if (flow.length === 0 && !children) return null;
+  const groups = sheetPartGroups(flow);
+  if (!groups.length) return null;
 
-  const groups = groupConsecutiveParts(flow).map((parts) => {
-    const [first] = parts;
-    const count = parts.length;
-    const name = partLabel(first);
-    const notes = parts.flatMap((part, index) => part.memo ? [{ part, repeat: index + 1 }] : []);
-    return { id: first.id, label: count === 1 ? name : `${name}x${count}`, count, notes };
-  });
-  const openGroup = groups.find((group) => group.id === openId && group.notes.length > 0);
-  const badge = "inline-flex min-h-11 min-w-11 items-center justify-center border border-line px-3 text-sm font-semibold";
-
+  const openGroup = groups.find(({ members }) => members[0].part.id === openId && members.some(({ part }) => part.memo));
   return (
-    <section aria-label="곡 순서" className="min-w-0 max-w-full grow basis-48">
-      <div className="flex flex-wrap items-center gap-2">
-        {groups.length > 0 && (
-          <ol role="list" className={fullscreen ? "mt-2 flex min-w-0 gap-2 overflow-x-auto pb-1 [&>li]:shrink-0" : "flex flex-wrap gap-2"}>
-            {groups.map(({ id, label, notes }) => {
-              const expanded = id === openGroup?.id;
-              return (
-                <li key={id}>
-                  {notes.length > 0 ? (
-                    <button
-                      type="button"
-                      className={`${badge} cursor-pointer gap-2`}
-                      aria-label={`${label} 메모${notes.length > 1 ? ` ${notes.length}개` : ""}`}
-                      aria-expanded={expanded}
-                      aria-controls={memoId}
-                      onClick={() => setOpenId(expanded ? null : id)}
-                    >
-                      {label}
-                      <span aria-hidden="true" className="text-muted">{expanded ? "▴" : "▾"}</span>
-                    </button>
-                  ) : (
-                    <span className={badge}>{label}</span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
-        {children}
-      </div>
-      <div id={memoId} hidden={!openGroup} className="mt-2 border border-line bg-wash px-3 py-2 text-sm">
-        {openGroup ? (
-          <>
-            <p className="font-semibold">{openGroup.label} 메모</p>
-            <div className="mt-1 space-y-1.5">
-              {openGroup.notes.map(({ part, repeat }) => (
-                <div key={part.id} className="flex items-baseline gap-2">
-                  {openGroup.count > 1 ? <span className="shrink-0 font-semibold text-muted">{repeat}회차</span> : null}
-                  <p className="min-w-0 whitespace-pre-wrap">{part.memo}</p>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
+    <section aria-label="곡 순서" className="min-w-0 py-1">
+      <ol role="list" className="flex flex-wrap items-end justify-center gap-y-2 text-center font-handwritten text-[clamp(1.35rem,2.7vw,2rem)] leading-none font-bold">
+        {groups.map(({ label, members }, index) => {
+          const id = members[0].part.id;
+          const hasMemo = members.some(({ part }) => part.memo);
+          const expanded = openGroup === groups[index];
+          return (
+            <li key={id} className="flex min-w-0 max-w-full items-end">
+              <div className="flex min-w-0 flex-col items-center">
+                {members.map(({ part, repeat }) => {
+                  const note = part.scoreNote?.trim();
+                  return note ? (
+                    <span key={part.id} className="max-w-full text-sm leading-tight font-normal wrap-anywhere whitespace-pre-wrap text-muted wide:text-base">
+                      ({repeat === null ? note : `${repeat}번째 · ${note}`})
+                    </span>
+                  ) : null;
+                })}
+                {hasMemo ? (
+                  <button
+                    type="button"
+                    className="cursor-pointer whitespace-nowrap underline decoration-dotted underline-offset-4"
+                    aria-label={`${label} 파트 메모`}
+                    aria-expanded={expanded}
+                    aria-controls={memoId}
+                    onClick={() => setOpenId(expanded ? null : id)}
+                  >
+                    {label}
+                  </button>
+                ) : <span className="whitespace-nowrap">{label}</span>}
+              </div>
+              {index < groups.length - 1 && <span aria-hidden="true" className="shrink-0 whitespace-pre">{" - "}</span>}
+            </li>
+          );
+        })}
+      </ol>
+      <div id={memoId} hidden={!openGroup} className="mx-auto mt-2 max-w-lg space-y-1.5 border border-line bg-wash px-3 py-2 text-sm">
+        {openGroup?.members.map(({ part, repeat }) => part.memo ? (
+          <div key={part.id} className="flex items-baseline gap-2">
+            {repeat !== null && <span className="shrink-0 font-semibold">{repeat}번째</span>}
+            <p className="min-w-0 whitespace-pre-wrap">{part.memo}</p>
+          </div>
+        ) : null)}
       </div>
     </section>
   );
@@ -257,9 +247,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
             <div className="mb-4">
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <h2 className="max-w-full shrink-0 pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
-                <PartOrder key={current.id} flow={current.flow}>
-                  {canEdit && <PracticeOrderButton itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
-                </PartOrder>
+                {canEdit && <PracticeOrderButton key={current.id} itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
               </div>
               {!sessionView && current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
               {canEdit ? (
@@ -302,9 +290,8 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
               songIndex={songIndex}
               songCount={items.length}
               onMoveSong={moveSong}
-            >
-              <PartOrder key={current.id} flow={current.flow} fullscreen />
-            </FullscreenSheet>
+              partOrder={current.flow.length > 0 ? <PartOrder key={current.id} flow={current.flow} /> : undefined}
+            />
             <div className="sticky bottom-0 mt-6 border-t border-line bg-sheet py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <div className="grid grid-cols-2 gap-2 wide:flex wide:justify-between">
                 <button
