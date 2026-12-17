@@ -15,17 +15,26 @@ export function useInkTools() {
   const [mode, setMode] = useState<InkMode>("view");
   const [color, setColor] = useState<string>(INK_COLORS[0].hex);
   const [fingerInk, setFingerInk] = useState(true);
+  const penDetected = useRef(false);
   function selectMode(next: InkMode) {
     if (next !== mode && (next === "pen" || next === "highlight")) setColor(INK_COLORS[next === "pen" ? 0 : 3].hex);
     setMode(next);
   }
-  return { mode, color, fingerInk, onMode: selectMode, onColor: setColor, onFingerInk: setFingerInk };
+  function detectPen() {
+    if (penDetected.current) return;
+    penDetected.current = true;
+    setFingerInk(false);
+  }
+  return { mode, color, fingerInk, detectPen, onMode: selectMode, onColor: setColor, onFingerInk: setFingerInk };
 }
 
 export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools> & {
   ink: InkControls;
 }) {
   const { mode, onMode, color, onColor, fingerInk, onFingerInk } = tools;
+  const clearDialog = useRef<HTMLDialogElement>(null);
+  const clearTitle = useId();
+  const clearDescription = useId();
   return (
     <div aria-label="악보 그리기" role="group" className="flex flex-wrap items-center gap-1.5 py-1">
       {([["view", "보기"], ["pen", "펜"], ["highlight", "하이라이터"], ["erase", "지우개"]] as const).map(([tool, label]) => (
@@ -41,10 +50,33 @@ export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools
         </button>
       ))}
       <Button tone="ghost" className="min-h-11 px-2.5" title="마지막 획 되돌리기" disabled={!ink.canUndo} onClick={ink.undo}>되돌리기</Button>
+      <Button tone="ghost" className="min-h-11 px-2.5" aria-haspopup="dialog" disabled={!ink.canUndo} onClick={() => clearDialog.current?.showModal()}>
+        전체 지우기
+      </Button>
+      <dialog
+        ref={clearDialog}
+        role="alertdialog"
+        aria-labelledby={clearTitle}
+        aria-describedby={clearDescription}
+        onKeyDown={(event) => event.stopPropagation()}
+        className="fixed inset-0 m-auto w-[min(24rem,92vw)] space-y-4 rounded-sm border border-line bg-sheet p-5 text-ink backdrop:bg-black/40"
+      >
+        <h3 id={clearTitle} className="text-lg font-semibold">이 악보의 필기를 모두 지울까요?</h3>
+        <p id={clearDescription} className="text-sm text-muted">
+          이 콘티에서 현재 이미지 악보에 남긴 모든 펜과 하이라이터 자국이 지워집니다. 팀원 화면에도 반영되며 되돌릴 수 없습니다.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button autoFocus tone="ghost" className="min-h-11" onClick={() => clearDialog.current?.close()}>취소</Button>
+          <Button tone="danger" className="min-h-11" onClick={() => {
+            clearDialog.current?.close();
+            ink.clear();
+          }}>모두 지우기</Button>
+        </div>
+      </dialog>
       {mode !== "view" && (
         <label className="hidden min-h-11 items-center gap-1.5 px-2 text-sm text-muted [@media(any-pointer:coarse)]:inline-flex">
           <input type="checkbox" checked={fingerInk} onChange={({ target }) => onFingerInk(target.checked)} />
-          손가락 입력
+          손가락으로 그리기
         </label>
       )}
       {ink.error ? (
@@ -76,14 +108,15 @@ const Stroke = memo(function Stroke({ stroke, height, erasing = false }: {
   );
 });
 
-export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk }: {
-  sheet: Sheet; fitToScreen: boolean; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean;
+export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk, detectPen }: {
+  sheet: Sheet; fitToScreen: boolean; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void;
 }) {
   const [height, setHeight] = useState(0);
   const clipId = useId();
   const [draft, setDraft] = useState<InkStroke>();
   const active = useRef<{ pointerId: number; stroke: InkStroke } | undefined>(undefined);
   const eraser = useRef<{ pointerId: number; lastX: number; lastY: number; ids: Set<string> } | undefined>(undefined);
+  const fingerScroll = useRef<{ pointerId: number; y: number } | undefined>(undefined);
   const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
   const drawing = mode !== "view";
   const measureImage = useCallback((image: HTMLImageElement | null) => {
@@ -139,7 +172,10 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk 
   }
 
   return (
-    <div className={`relative isolate ${fitToScreen ? "h-full" : ""}`}>
+    <div
+      className={`relative isolate ${fitToScreen ? "h-full" : ""}`}
+      onPointerEnter={(event) => { if (event.pointerType === "pen") detectPen(); }}
+    >
       {/* Uploaded images are stored with their original dimensions. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -157,8 +193,18 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk 
           className={`absolute inset-0 h-full w-full select-none ${drawing ? "touch-none cursor-crosshair" : "pointer-events-none"}`}
           onContextMenu={(event) => { if (drawing) event.preventDefault(); }}
           onPointerDown={(event) => {
-            if (mode === "view" || (!fingerInk && event.pointerType === "touch") || !event.isPrimary
-              || event.button !== 0 || active.current || eraser.current) return;
+            if (event.pointerType === "pen") {
+              detectPen();
+              fingerScroll.current = undefined;
+            }
+            if (mode === "view" || !event.isPrimary || event.button !== 0 || active.current || eraser.current) return;
+            if (!fingerInk && event.pointerType === "touch") {
+              if (!fitToScreen) {
+                event.currentTarget.setPointerCapture(event.pointerId);
+                fingerScroll.current = { pointerId: event.pointerId, y: event.clientY };
+              }
+              return;
+            }
             const matrix = event.currentTarget.getScreenCTM()?.inverse();
             if (!matrix) return;
             const start = point(event, matrix);
@@ -175,6 +221,13 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk 
             setDraft({ ...stroke });
           }}
           onPointerMove={(event) => {
+            const scroll = fingerScroll.current;
+            if (scroll?.pointerId === event.pointerId) {
+              // Keep browser panning disabled for pen strokes on the same surface.
+              window.scrollBy({ top: scroll.y - event.clientY, behavior: "instant" });
+              scroll.y = event.clientY;
+              return;
+            }
             if (eraser.current?.pointerId === event.pointerId) {
               eraseMarks(event);
               return;
@@ -199,6 +252,7 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk 
             ink.add(stroke);
           }}
           onLostPointerCapture={(event) => {
+            if (fingerScroll.current?.pointerId === event.pointerId) fingerScroll.current = undefined;
             if (eraser.current?.pointerId === event.pointerId) {
               eraser.current = undefined;
               setErasePreview(undefined);

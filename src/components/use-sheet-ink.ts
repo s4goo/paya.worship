@@ -5,7 +5,7 @@ import { createId } from "@/lib/ids";
 import type { InkStroke } from "@/lib/sheet-ink";
 
 export type SheetInkScope = { itemId: string; sheetId: string };
-type Edit = { stroke: InkStroke } | { erase: string[] };
+type Edit = { stroke: InkStroke } | { erase: string[] } | { clear: string };
 type QueuedEdit = { id: string; edit: Edit };
 type Failure = { message: string; retryable: boolean };
 type PendingEdit = QueuedEdit & { url: string; state: "queued" | "saving" | Failure | number };
@@ -201,7 +201,8 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
   const visible = new Map(snapshot?.strokes.map((stroke) => [stroke.id, stroke]));
   for (const { edit } of active) {
     if ("stroke" in edit) visible.set(edit.stroke.id, edit.stroke);
-    else for (const id of edit.erase) visible.delete(id);
+    else if ("erase" in edit) for (const id of edit.erase) visible.delete(id);
+    else visible.clear();
   }
   const strokes = [...visible.values()];
   const firstUnsent = active.find(({ state }) => typeof state !== "number");
@@ -223,20 +224,28 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
     void flush(url);
   }
 
-  function erase(ids: string[]) {
-    const targets = [...new Set(ids)].filter((id) => visible.has(id));
-    if (!url || !targets.length) return;
-    // A failed addition can be removed locally, while the erase also covers any
-    // addition that reached the server before its response was lost.
+  function discardUnsent(matches: (edit: Edit) => boolean) {
+    if (!url) return;
     const skipped = queue.current.filter((entry) => entry.url === url &&
       (entry.state === "queued" || typeof entry.state === "object") &&
-      "stroke" in entry.edit && targets.includes(entry.edit.stroke.id));
-    if (skipped.length) {
-      const ids = new Set(skipped.map((entry) => entry.id));
-      for (const entry of skipped) storeQueued(url, entry, true);
-      updateQueue((current) => current.filter((entry) => !ids.has(entry.id)));
-    }
+      matches(entry.edit));
+    if (!skipped.length) return;
+    const ids = new Set(skipped.map((entry) => entry.id));
+    for (const entry of skipped) storeQueued(url, entry, true);
+    updateQueue((current) => current.filter((entry) => !ids.has(entry.id)));
+  }
+
+  function erase(ids: string[]) {
+    const targets = [...new Set(ids)].filter((id) => visible.has(id));
+    if (!targets.length) return;
+    // The server erase also covers additions whose response was lost.
+    discardUnsent((edit) => "stroke" in edit && targets.includes(edit.stroke.id));
     enqueue({ erase: targets });
+  }
+
+  function clear() {
+    discardUnsent(() => true);
+    enqueue({ clear: createId() });
   }
 
   const last = strokes.at(-1);
@@ -246,6 +255,7 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
     canUndo: Boolean(last),
     undo: () => { if (last) erase([last.id]); },
     erase,
+    clear,
     saving: active.length > 0,
     error: failure?.message ?? (url && readError === url ? "서버에서 저장된 필기를 불러오지 못했어요." : undefined),
     retry: () => {

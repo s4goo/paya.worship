@@ -29,9 +29,9 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
   const scope = sheet && sheetKind(sheet.mime) === "image" ? { itemId, sheetId: sheet.id } : undefined;
   const ink = useSheetInk(scope, inkRevision);
   const mode = editableInk && scope ? tools.mode : "view";
-  const markup = scope ? { ink, mode, color: tools.color, fingerInk: tools.fingerInk } : undefined;
+  const markup = scope ? { ink, ...tools, mode } : undefined;
   const toolbar = editableInk && scope ? (
-    <ImageInkToolbar ink={ink} {...tools} />
+    <ImageInkToolbar key={`${scope.itemId}:${scope.sheetId}`} ink={ink} {...tools} />
   ) : null;
   const firstSong = songIndex === 0;
   const lastSong = songIndex >= songCount - 1;
@@ -57,7 +57,8 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        onClose={() => {
+        onClose={(event) => {
+          if (event.target !== event.currentTarget) return;
           swipeStart.current = null;
           setOpen(false);
         }}

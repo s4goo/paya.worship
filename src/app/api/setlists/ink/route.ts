@@ -54,7 +54,7 @@ export async function POST(request: Request) {
   const text = await request.text();
   if (text.length > maxBody) return new Response(null, { status: 413, headers });
 
-  let operation: { stroke?: unknown; undo?: unknown; erase?: unknown } | null;
+  let operation: { stroke?: unknown; undo?: unknown; erase?: unknown; clear?: unknown } | null;
   try {
     operation = JSON.parse(text);
   } catch {
@@ -64,7 +64,8 @@ export async function POST(request: Request) {
   // Keep single-stroke undo working for already open clients.
   const erase = operation?.erase ?? (operation?.undo === undefined ? undefined : [operation.undo]);
   const validStroke = isInkStroke(stroke);
-  if (!validStroke && (!Array.isArray(erase) || !erase.length || erase.length > 600
+  const clear = typeof operation?.clear === "string" && isId(operation.clear) ? operation.clear : undefined;
+  if (!validStroke && !clear && (!Array.isArray(erase) || !erase.length || erase.length > 600
     || !erase.every((id) => typeof id === "string" && isId(id)))) {
     return new Response(null, { status: 400, headers });
   }
@@ -86,6 +87,16 @@ export async function POST(request: Request) {
         INSERT INTO sheet_ink (id, item_id, sheet_id, tool, color, points) VALUES (?, ?, ?, ?, ?, ?)
       `).run(stroke.id, scope.item, scope.sheet, stroke.tool, stroke.color, JSON.stringify(stroke.points));
       changed = true;
+    } else if (clear) {
+      const first = db.prepare("INSERT OR IGNORE INTO sheet_ink_clears (item_id, sheet_id, request_id) VALUES (?, ?, ?)")
+        .run(scope.item, scope.sheet, clear).changes;
+      if (!first) return { status: 204, revision };
+      db.prepare(`
+        INSERT OR IGNORE INTO sheet_ink_removed (item_id, sheet_id, stroke_id)
+        SELECT item_id, sheet_id, id FROM sheet_ink WHERE item_id = ? AND sheet_id = ?
+      `).run(scope.item, scope.sheet);
+      changed = Boolean(db.prepare("DELETE FROM sheet_ink WHERE item_id = ? AND sheet_id = ?")
+        .run(scope.item, scope.sheet).changes);
     } else {
       const remove = db.prepare("DELETE FROM sheet_ink WHERE id = ? AND item_id = ? AND sheet_id = ?");
       const remember = db.prepare("INSERT OR IGNORE INTO sheet_ink_removed (item_id, sheet_id, stroke_id) VALUES (?, ?, ?)");

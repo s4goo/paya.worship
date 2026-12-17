@@ -9,7 +9,7 @@ export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, mark
   performanceKey: string;
   fitToScreen?: boolean;
   showImageInfo?: boolean;
-  markup?: { ink: InkControls; mode: InkMode; color: string; fingerInk: boolean };
+  markup?: { ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void };
 }) {
   if (!sheet) return <p className={`text-sm text-muted ${fitToScreen ? "p-4" : ""}`}>표시할 악보를 선택해 주세요.</p>;
   if (sheetKind(sheet.mime) === "interactive") {
@@ -41,8 +41,8 @@ export function EditableSheetPreview({ sheet, performanceKey, itemId, inkRevisio
   const ink = useSheetInk(scope, inkRevision);
   return (
     <>
-      {scope && <ImageInkToolbar ink={ink} {...tools} />}
-      <SelectedSheet sheet={sheet} performanceKey={performanceKey} markup={scope ? { ink, mode: tools.mode, color: tools.color, fingerInk: tools.fingerInk } : undefined} />
+      {scope && <ImageInkToolbar key={scope.sheetId} ink={ink} {...tools} />}
+      <SelectedSheet sheet={sheet} performanceKey={performanceKey} markup={scope ? { ink, ...tools } : undefined} />
     </>
   );
 }
