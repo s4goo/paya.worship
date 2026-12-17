@@ -7,6 +7,7 @@ import { seedIfNeeded } from "@/lib/seed";
 
 const globalForDb = globalThis as unknown as {
   payaDb?: DatabaseSync;
+  payaDbSchema?: string;
   payaSeeded?: boolean;
   payaSheetCatalogRevision?: string;
 };
@@ -118,8 +119,11 @@ export function getDbConnection() {
     const db = new DatabaseSync(path.join(dataRoot(), "paya.db"));
     db.exec("PRAGMA foreign_keys = ON");
     db.exec("PRAGMA busy_timeout = 3000");
-    db.exec(SCHEMA);
     globalForDb.payaDb = db;
+  }
+  if (globalForDb.payaDbSchema !== SCHEMA) {
+    globalForDb.payaDb.exec(SCHEMA);
+    globalForDb.payaDbSchema = SCHEMA;
   }
   return globalForDb.payaDb;
 }

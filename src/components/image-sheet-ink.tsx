@@ -48,7 +48,10 @@ export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools
         </label>
       )}
       {ink.error ? (
-        <Button tone="ghost" className="min-h-11 text-danger" onClick={ink.retry}>동기화 다시 시도</Button>
+        <div className="flex flex-wrap items-center gap-x-2">
+          <span role="status" className="text-xs text-danger">{ink.error}</span>
+          <Button tone="ghost" className="min-h-11 text-danger" onClick={ink.retry}>동기화 다시 시도</Button>
+        </div>
       ) : ink.saving ? <span role="status" className="text-xs text-muted">저장 중…</span> : null}
     </div>
   );
