@@ -22,15 +22,28 @@ function readScope(request: Request) {
   return isId(item) && isId(sheet) ? { item, sheet } : null;
 }
 
+function readRevision(db: DatabaseSync, item: string, sheet: string) {
+  return Number(db.prepare("SELECT revision FROM sheet_ink_revisions WHERE item_id = ? AND sheet_id = ?").get(item, sheet)?.revision ?? 0);
+}
+
 export function GET(request: Request) {
   const scope = readScope(request);
   if (!scope) return new Response(null, { status: 400, headers });
   const db = getDb();
-  if (!scopeFor(db, scope.item, scope.sheet)) return new Response(null, { status: 404, headers });
-  const rows = db.prepare(`
-    SELECT id, tool, color, points FROM sheet_ink WHERE item_id = ? AND sheet_id = ? ORDER BY sequence
-  `).all(scope.item, scope.sheet) as (Omit<InkStroke, "points"> & { points: string })[];
-  return Response.json(rows.map((row) => ({ ...row, points: JSON.parse(row.points) as InkPoint[] })), { headers });
+  db.exec("BEGIN");
+  try {
+    if (!scopeFor(db, scope.item, scope.sheet)) return new Response(null, { status: 404, headers });
+    const revision = readRevision(db, scope.item, scope.sheet);
+    const etag = `"ink-${scope.item}-${scope.sheet}-${revision}"`;
+    const snapshotHeaders = { ...headers, ETag: etag, "X-Paya-Ink-Revision": String(revision) };
+    if (request.headers.get("If-None-Match") === etag) return new Response(null, { status: 304, headers: snapshotHeaders });
+    const rows = db.prepare(`
+      SELECT id, tool, color, points FROM sheet_ink WHERE item_id = ? AND sheet_id = ? ORDER BY sequence
+    `).all(scope.item, scope.sheet) as (Omit<InkStroke, "points"> & { points: string })[];
+    return Response.json(rows.map((row) => ({ ...row, points: JSON.parse(row.points) as InkPoint[] })), { headers: snapshotHeaders });
+  } finally {
+    db.exec("COMMIT");
+  }
 }
 
 export async function POST(request: Request) {
@@ -59,20 +72,41 @@ export async function POST(request: Request) {
   const result = withTransaction((db) => {
     const setlistId = scopeFor(db, scope.item, scope.sheet);
     if (!setlistId) return { status: 404 };
+    const revision = readRevision(db, scope.item, scope.sheet);
+    let changed = false;
     if (validStroke) {
+      // A retried save must not bring back a stroke that another screen erased.
+      if (db.prepare("SELECT 1 FROM sheet_ink_removed WHERE item_id = ? AND sheet_id = ? AND stroke_id = ?")
+        .get(scope.item, scope.sheet, stroke.id)) return { status: 204, revision };
       const existing = db.prepare("SELECT item_id, sheet_id FROM sheet_ink WHERE id = ?").get(stroke.id);
-      if (existing) return { status: existing.item_id === scope.item && existing.sheet_id === scope.sheet ? 204 : 409 };
+      if (existing) return { status: existing.item_id === scope.item && existing.sheet_id === scope.sheet ? 204 : 409, revision };
       const count = db.prepare("SELECT COUNT(*) AS total FROM sheet_ink WHERE item_id = ? AND sheet_id = ?").get(scope.item, scope.sheet);
       if (Number(count?.total) >= 600) return { status: 409 };
       db.prepare(`
         INSERT INTO sheet_ink (id, item_id, sheet_id, tool, color, points) VALUES (?, ?, ?, ?, ?, ?)
       `).run(stroke.id, scope.item, scope.sheet, stroke.tool, stroke.color, JSON.stringify(stroke.points));
+      changed = true;
     } else {
       const remove = db.prepare("DELETE FROM sheet_ink WHERE id = ? AND item_id = ? AND sheet_id = ?");
-      for (const id of erase as string[]) remove.run(id, scope.item, scope.sheet);
+      const remember = db.prepare("INSERT OR IGNORE INTO sheet_ink_removed (item_id, sheet_id, stroke_id) VALUES (?, ?, ?)");
+      for (const id of erase as string[]) {
+        if (remove.run(id, scope.item, scope.sheet).changes) {
+          changed = true;
+          remember.run(scope.item, scope.sheet, id);
+        }
+      }
     }
-    return { status: 204, setlistId };
+    if (!changed) return { status: 204, revision };
+    const nextRevision = revision + 1;
+    db.prepare(`
+      INSERT INTO sheet_ink_revisions (item_id, sheet_id, revision) VALUES (?, ?, ?)
+      ON CONFLICT(item_id, sheet_id) DO UPDATE SET revision = excluded.revision
+    `).run(scope.item, scope.sheet, nextRevision);
+    return { status: 204, setlistId, revision: nextRevision };
   });
   if (result.setlistId) notifySetlistChange(result.setlistId, "ink");
-  return new Response(null, { status: result.status, headers });
+  return new Response(null, {
+    status: result.status,
+    headers: result.revision === undefined ? headers : { ...headers, "X-Paya-Ink-Revision": String(result.revision) },
+  });
 }

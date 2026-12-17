@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useId, useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { setItemKey, setItemSheet } from "@/actions/setlists";
+import { Button } from "@/components/button";
 import { FullscreenSheet } from "@/components/fullscreen-sheet";
 import { KeyStepper } from "@/components/key-stepper";
 import { PracticeOrderButton } from "@/components/practice-order-button";
@@ -92,6 +93,12 @@ export function PresentView({ setlist: initial, mode }: { setlist: SetlistDetail
 
 function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mode: StageMode; inkRevision: number }) {
   const practice = mode === "practice";
+  const [leader, setLeader] = useState(false);
+  const leaderDialog = useRef<HTMLDialogElement>(null);
+  const leaderTitle = useId();
+  const leaderDescription = useId();
+  const canEdit = practice && leader;
+  const sessionView = practice && !leader;
   const [savingKey, startKeyChange] = useTransition();
   const [keyError, setKeyError] = useState<string | null>(null);
   const [items, setOptimisticKey] = useOptimistic(setlist.items, (items, change: { itemId: string; key: string; selectedSheetId?: string }) =>
@@ -106,10 +113,10 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
   const current = items[songIndex];
   const selectedSheet = current?.sheets.find((sheet) => sheet.id === current.selectedSheetId);
   const imageSheet = selectedSheet != null && sheetKind(selectedSheet.mime) === "image";
-  const practiceVideo = practice && current ? youtubeHref(current.youtubeUrl) : null;
+  const practiceVideo = canEdit && current ? youtubeHref(current.youtubeUrl) : null;
 
   function changeSheet(sheetId: string) {
-    if (!current) return;
+    if (!canEdit || !current) return;
     const sheet = current.sheets.find((sheet) => sheet.id === sheetId);
     if (!sheet) return;
     const key = sheetKind(sheet.mime) === "image" && sheet.sheetKey ? sheet.sheetKey : current.performanceKey;
@@ -131,7 +138,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
   }, [items, lastSongIndex, selectSong, songIndex]);
 
   const changeKey = useCallback((itemId: string, key: string) => {
-    if (imageSheet) return;
+    if (!canEdit || imageSheet) return;
     setKeyError(null);
     startKeyChange(async () => {
       setOptimisticKey({ itemId, key });
@@ -142,7 +149,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
         setKeyError("키를 저장하지 못했습니다.");
       }
     });
-  }, [imageSheet, setOptimisticKey, startKeyChange]);
+  }, [canEdit, imageSheet, setOptimisticKey, startKeyChange]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -152,32 +159,68 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
       if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
         event.preventDefault();
         moveSong(event.key === "ArrowRight" ? 1 : -1);
-      } else if (practice && current && !imageSheet && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      } else if (canEdit && current && !imageSheet && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
         event.preventDefault();
         changeKey(current.id, stepKey(current.performanceKey, event.key === "ArrowUp" ? 1 : -1));
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [changeKey, current, imageSheet, moveSong, practice]);
+  }, [canEdit, changeKey, current, imageSheet, moveSong]);
 
   return (
     <div className="flex min-h-screen flex-col bg-sheet text-ink">
-      <header className="flex flex-col gap-2 border-b border-line px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 wide:flex-row wide:items-end wide:justify-between wide:px-8">
-        <div className="min-w-0">
-          <Link href={`/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+      <header className="border-b border-line px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-4 wide:px-8">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <Link href={sessionView ? "/setlists" : `/setlists/${setlist.id}`} className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
             <span aria-hidden="true">←</span>
-            <span className="underline underline-offset-2">편집으로 돌아가기</span>
+            <span className="underline underline-offset-2">{sessionView ? "콘티 목록" : "편집으로 돌아가기"}</span>
           </Link>
-          <p className="text-sm font-semibold text-muted">{practice ? "연습 모드" : "합주 모드"}</p>
-          <h1 className="text-xl font-semibold wide:text-2xl">{setlist.title}</h1>
-          <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
-          <p className="text-sm">{setlist.serviceLabel}</p>
+          {practice && (
+            canEdit ? (
+              <Button tone="ghost" className="ml-auto min-h-11" onClick={() => {
+                setLeader(false);
+                setKeyError(null);
+              }}>세션 모드로 돌아가기</Button>
+            ) : (
+              <Button tone="ghost" className="ml-auto min-h-11" aria-haspopup="dialog" onClick={() => leaderDialog.current?.showModal()}>
+                인도자 모드
+              </Button>
+            )
+          )}
         </div>
-        <p className="text-sm text-muted tablet:hidden">
-          좌우 방향키로 곡 이동{practice && current && !imageSheet && " · 위아래 방향키로 키 변경"}
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-muted">{canEdit ? "연습 · 인도자 모드" : practice ? "연습 모드" : "합주 모드"}</p>
+            <h1 className="text-xl font-semibold wide:text-2xl">{setlist.title}</h1>
+            <p className="text-sm text-muted">{formatServiceDate(setlist.serviceDate)}</p>
+            <p className="text-sm">{setlist.serviceLabel}</p>
+          </div>
+          {!sessionView && (
+            <p className="text-sm text-muted tablet:hidden">
+              좌우 방향키로 곡 이동{canEdit && current && !imageSheet && " · 위아래 방향키로 키 변경"}
+            </p>
+          )}
+        </div>
       </header>
+      {practice && (
+        <dialog
+          ref={leaderDialog}
+          aria-labelledby={leaderTitle}
+          aria-describedby={leaderDescription}
+          className="fixed inset-0 m-auto w-[min(24rem,calc(100%-2rem))] space-y-4 rounded-sm border border-line bg-sheet p-5 text-ink backdrop:bg-black/40"
+        >
+          <h2 id={leaderTitle} className="text-lg font-semibold">이 콘티의 인도자가 맞나요?</h2>
+          <p id={leaderDescription} className="text-sm text-muted">편집한 순서, 악보, 연주 키와 필기는 같은 콘티를 열어 둔 팀원에게도 반영됩니다.</p>
+          <div className="flex justify-end gap-2">
+            <Button autoFocus tone="ghost" className="min-h-11" onClick={() => leaderDialog.current?.close()}>취소</Button>
+            <Button className="min-h-11" onClick={() => {
+              leaderDialog.current?.close();
+              setLeader(true);
+            }}>네, 인도자입니다</Button>
+          </div>
+        </dialog>
+      )}
 
       {!current ? (
         <div className="flex flex-1 items-center justify-center px-6">
@@ -197,7 +240,7 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
                 <button
                   key={item.id}
                   type="button"
-              onClick={() => selectSong(item.id, index)}
+                  onClick={() => selectSong(item.id, index)}
                   aria-current={active ? "true" : undefined}
                   className={`min-h-12 shrink-0 border-b-2 px-3 py-2 text-left desktop:border-b-0 desktop:border-l-2 ${active ? "border-ink bg-wash" : "border-transparent hover:bg-wash"}`}
                 >
@@ -215,11 +258,11 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
                 <h2 className="max-w-full shrink-0 pt-1 text-2xl font-semibold wide:text-3xl">{current.songTitle}</h2>
                 <PartOrder key={current.id} flow={current.flow}>
-                  {practice && <PracticeOrderButton itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
+                  {canEdit && <PracticeOrderButton itemId={current.id} songTitle={current.songTitle} flow={current.flow} />}
                 </PartOrder>
               </div>
-              {current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
-              {practice ? (
+              {!sessionView && current.notes ? <p className="mt-2 text-sm text-muted">{current.notes}</p> : null}
+              {canEdit ? (
                 <div className="mt-3 space-y-2">
                   <SheetSelector sheets={current.sheets} value={current.selectedSheetId} onChange={changeSheet} disabled={savingKey} />
                   <div className="flex flex-wrap items-start gap-2">
@@ -251,7 +294,8 @@ function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mod
             <FullscreenSheet
               sheet={selectedSheet}
               itemId={current.id}
-              editableInk={practice}
+              editableInk={canEdit}
+              showImageInfo={!sessionView}
               inkRevision={inkRevision}
               songTitle={current.songTitle}
               performanceKey={current.performanceKey}

@@ -92,6 +92,20 @@ CREATE TABLE IF NOT EXISTS sheet_ink (
 
 CREATE INDEX IF NOT EXISTS sheet_ink_scope_idx ON sheet_ink(item_id, sheet_id, sequence);
 
+CREATE TABLE IF NOT EXISTS sheet_ink_revisions (
+  item_id TEXT NOT NULL REFERENCES setlist_items(id) ON DELETE CASCADE,
+  sheet_id TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  PRIMARY KEY (item_id, sheet_id)
+);
+
+CREATE TABLE IF NOT EXISTS sheet_ink_removed (
+  item_id TEXT NOT NULL REFERENCES setlist_items(id) ON DELETE CASCADE,
+  sheet_id TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE,
+  stroke_id TEXT NOT NULL,
+  PRIMARY KEY (item_id, sheet_id, stroke_id)
+);
+
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL

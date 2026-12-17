@@ -4,10 +4,11 @@ import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
-export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, markup }: {
+export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, markup, showImageInfo = true }: {
   sheet?: Sheet;
   performanceKey: string;
   fitToScreen?: boolean;
+  showImageInfo?: boolean;
   markup?: { ink: InkControls; mode: InkMode; color: string; fingerInk: boolean };
 }) {
   if (!sheet) return <p className={`text-sm text-muted ${fitToScreen ? "p-4" : ""}`}>표시할 악보를 선택해 주세요.</p>;
@@ -16,7 +17,7 @@ export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, mark
   }
   return (
     <div className={fitToScreen ? "h-full" : "space-y-2"}>
-      {!fitToScreen && (
+      {!fitToScreen && showImageInfo && (
         <p className="text-sm text-muted">
           이미지 원본 · {sheet.sheetKey || "키 미지정"}
           {sheet.sheetKey !== performanceKey && ` · 연주 키 ${performanceKey}와 다릅니다.`}

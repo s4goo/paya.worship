@@ -8,10 +8,11 @@ import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
-export function FullscreenSheet({ sheet, itemId, editableInk, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, children }: {
+export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, children }: {
   sheet?: Sheet;
   itemId: string;
   editableInk: boolean;
+  showImageInfo: boolean;
   inkRevision: number;
   songTitle: string;
   performanceKey: string;
@@ -52,7 +53,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, inkRevision, songT
           악보 크게 보기
         </Button>
       </div>
-      {!open && <>{toolbar}<SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} /></>}
+      {!open && <>{toolbar}<SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} showImageInfo={showImageInfo} /></>}
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
