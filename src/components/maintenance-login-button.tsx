@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-const HOLD_MS = 10_000;
+const HOLD_MS = 5_000;
 
 export function MaintenanceLoginButton({ className }: { className: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
