@@ -8,6 +8,7 @@ export function useSetlistUpdates(initial: SetlistDetail, initialSongs?: SongOpt
   const includeSongs = initialSongs !== undefined;
   const request = useRef<AbortController | null>(null);
   const [snapshot, setSnapshot] = useState<{ id: string; data: SetlistSnapshot } | null>(null);
+  const [inkRevision, setInkRevision] = useState(0);
   const sync = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
@@ -69,8 +70,13 @@ export function useSetlistUpdates(initial: SetlistDetail, initialSongs?: SongOpt
         source.onopen = () => {
           watchConnection();
           scheduleRefresh();
+          setInkRevision((revision) => revision + 1);
         };
         source.addEventListener("heartbeat", watchConnection);
+        source.addEventListener("ink", () => {
+          watchConnection();
+          setInkRevision((revision) => revision + 1);
+        });
         source.onmessage = () => scheduleRefresh();
         watchConnection();
       }
@@ -97,5 +103,5 @@ export function useSetlistUpdates(initial: SetlistDetail, initialSongs?: SongOpt
 
   const latest = snapshot?.id === setlistId ? snapshot.data : undefined;
   const setlist = latest && (!latest.setlist || latest.setlist.updatedAt >= initial.updatedAt) ? latest.setlist : initial;
-  return { setlist, songs: latest?.songs ?? initialSongs, sync };
+  return { setlist, songs: latest?.songs ?? initialSongs, sync, inkRevision };
 }

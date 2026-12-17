@@ -23,8 +23,8 @@ export function GET(request: Request) {
         controller.enqueue(encoder.encode(frame));
       };
       const unsubscribe = subscribeToSetlists({
-        change(changedId) {
-          if (!changedId || changedId === setlistId) send("data: changed\n\n");
+        change(changedId, kind) {
+          if (!changedId || changedId === setlistId) send(kind === "ink" ? "event: ink\ndata: changed\n\n" : "data: changed\n\n");
         },
         close,
       });

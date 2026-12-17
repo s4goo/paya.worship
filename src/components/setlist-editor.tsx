@@ -21,7 +21,7 @@ import { Dropdown } from "@/components/dropdown";
 import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { SheetSelector } from "@/components/sheet-selector";
-import { SelectedSheet } from "@/components/selected-sheet";
+import { EditableSheetPreview } from "@/components/selected-sheet";
 import { SetlistSongOrder } from "@/components/setlist-song-order";
 import { SetlistUnavailable } from "@/components/setlist-unavailable";
 import { PageHeader } from "@/components/page-header";
@@ -37,11 +37,11 @@ type FieldDraft = { value: string; base: string; pending?: boolean; error?: stri
 type ItemUpdate = (items: SetlistItem[]) => SetlistItem[];
 
 export function SetlistEditor({ setlist: initial, songs: initialSongs }: { setlist: SetlistDetail; songs: SongOption[] }) {
-  const { setlist, songs, sync } = useSetlistUpdates(initial, initialSongs);
-  return setlist ? <LiveEditor key={setlist.id} setlist={setlist} songs={songs ?? initialSongs} sync={sync} /> : <SetlistUnavailable />;
+  const { setlist, songs, sync, inkRevision } = useSetlistUpdates(initial, initialSongs);
+  return setlist ? <LiveEditor key={setlist.id} setlist={setlist} songs={songs ?? initialSongs} sync={sync} inkRevision={inkRevision} /> : <SetlistUnavailable />;
 }
 
-function LiveEditor({ setlist, songs, sync }: { setlist: SetlistDetail; songs: SongOption[]; sync: () => Promise<boolean> }) {
+function LiveEditor({ setlist, songs, sync, inkRevision }: { setlist: SetlistDetail; songs: SongOption[]; sync: () => Promise<boolean>; inkRevision: number }) {
   const router = useRouter();
   const { enqueue, error } = useSaveQueue();
   const [, startItemChange] = useTransition();
@@ -307,7 +307,7 @@ function LiveEditor({ setlist, songs, sync }: { setlist: SetlistDetail; songs: S
                 setOpenPreviews((current) => current[item.id] === open ? current : { ...current, [item.id]: open });
               }}>
                 <summary className="cursor-pointer py-2 text-sm text-muted">선택한 악보 미리보기</summary>
-                {openPreviews[item.id] && <SelectedSheet sheet={item.sheets.find((sheet) => sheet.id === item.selectedSheetId)} performanceKey={item.performanceKey} />}
+                {openPreviews[item.id] && <EditableSheetPreview sheet={item.sheets.find((sheet) => sheet.id === item.selectedSheetId)} performanceKey={item.performanceKey} itemId={item.id} inkRevision={inkRevision} />}
               </details>
             </div>
             <div className="mt-4">

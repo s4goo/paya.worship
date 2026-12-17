@@ -2,11 +2,17 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
+import { ImageInkToolbar, useInkTools } from "@/components/image-sheet-ink";
 import { SelectedSheet } from "@/components/selected-sheet";
+import { useSheetInk } from "@/components/use-sheet-ink";
+import { sheetKind } from "@/lib/sheet-selection";
 import type { Sheet } from "@/lib/types";
 
-export function FullscreenSheet({ sheet, songTitle, performanceKey, songIndex, songCount, onMoveSong, children }: {
+export function FullscreenSheet({ sheet, itemId, editableInk, inkRevision, songTitle, performanceKey, songIndex, songCount, onMoveSong, children }: {
   sheet?: Sheet;
+  itemId: string;
+  editableInk: boolean;
+  inkRevision: number;
   songTitle: string;
   performanceKey: string;
   songIndex: number;
@@ -18,6 +24,14 @@ export function FullscreenSheet({ sheet, songTitle, performanceKey, songIndex, s
   const swipeStart = useRef<{ x: number; y: number } | null>(null);
   const titleId = useId();
   const [open, setOpen] = useState(false);
+  const tools = useInkTools();
+  const scope = sheet && sheetKind(sheet.mime) === "image" ? { itemId, sheetId: sheet.id } : undefined;
+  const ink = useSheetInk(scope, inkRevision);
+  const mode = editableInk && scope ? tools.mode : "view";
+  const markup = scope ? { ink, mode, color: tools.color } : undefined;
+  const toolbar = editableInk && scope ? (
+    <ImageInkToolbar ink={ink} {...tools} />
+  ) : null;
   const firstSong = songIndex === 0;
   const lastSong = songIndex >= songCount - 1;
 
@@ -38,7 +52,7 @@ export function FullscreenSheet({ sheet, songTitle, performanceKey, songIndex, s
           악보 크게 보기
         </Button>
       </div>
-      {!open && <SelectedSheet sheet={sheet} performanceKey={performanceKey} />}
+      {!open && <>{toolbar}<SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} markup={markup} /></>}
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
@@ -62,10 +76,12 @@ export function FullscreenSheet({ sheet, songTitle, performanceKey, songIndex, s
                 <Button tone="ghost" className="min-h-11 shrink-0" onClick={() => dialog.current?.close()}>크게 보기 닫기</Button>
               </div>
               {children}
+              {toolbar}
             </header>
             <div
               className="min-h-0 flex-1 touch-pinch-zoom"
               onTouchStart={(event) => {
+                if (mode !== "view") return;
                 const touch = event.touches[0];
                 swipeStart.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
               }}
@@ -73,14 +89,14 @@ export function FullscreenSheet({ sheet, songTitle, performanceKey, songIndex, s
               onTouchEnd={(event) => {
                 const start = swipeStart.current;
                 swipeStart.current = null;
-                if (!start || event.touches.length > 0) return;
+                if (mode !== "view" || !start || event.touches.length > 0) return;
                 const touch = event.changedTouches[0];
                 const dx = touch.clientX - start.x;
                 const dy = touch.clientY - start.y;
                 if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) onMoveSong(dx < 0 ? 1 : -1);
               }}
             >
-              <SelectedSheet key={sheet?.id} sheet={sheet} performanceKey={performanceKey} fitToScreen />
+              <SelectedSheet key={itemId} sheet={sheet} performanceKey={performanceKey} fitToScreen markup={markup} />
             </div>
             <footer className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 border-t border-line px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               <Button tone="ghost" className="min-h-11 justify-self-start aria-disabled:opacity-40" aria-disabled={firstSong} onClick={() => onMoveSong(-1)}>이전 곡</Button>

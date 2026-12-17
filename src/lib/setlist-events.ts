@@ -1,7 +1,7 @@
 import "server-only";
 
 type Listener = {
-  change: (changedId?: string) => void;
+  change: (changedId?: string, kind?: "ink") => void;
   close: () => void;
 };
 
@@ -26,6 +26,6 @@ export function subscribeToSetlists(listener: Listener) {
   return () => { listeners.delete(listener); };
 }
 
-export function notifySetlistChange(setlistId?: string) {
-  for (const listener of listeners) listener.change(setlistId);
+export function notifySetlistChange(setlistId?: string, kind?: "ink") {
+  for (const listener of listeners) listener.change(setlistId, kind);
 }

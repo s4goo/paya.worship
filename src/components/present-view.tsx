@@ -86,11 +86,11 @@ function PartOrder({ flow, children, fullscreen = false }: { flow: Part[]; child
 }
 
 export function PresentView({ setlist: initial, mode }: { setlist: SetlistDetail; mode: StageMode }) {
-  const { setlist } = useSetlistUpdates(initial);
-  return setlist ? <LiveStage key={setlist.id} setlist={setlist} mode={mode} /> : <SetlistUnavailable />;
+  const { setlist, inkRevision } = useSetlistUpdates(initial);
+  return setlist ? <LiveStage key={setlist.id} setlist={setlist} mode={mode} inkRevision={inkRevision} /> : <SetlistUnavailable />;
 }
 
-function LiveStage({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode }) {
+function LiveStage({ setlist, mode, inkRevision }: { setlist: SetlistDetail; mode: StageMode; inkRevision: number }) {
   const practice = mode === "practice";
   const [savingKey, startKeyChange] = useTransition();
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -250,6 +250,9 @@ function LiveStage({ setlist, mode }: { setlist: SetlistDetail; mode: StageMode 
             </div>
             <FullscreenSheet
               sheet={selectedSheet}
+              itemId={current.id}
+              editableInk={practice}
+              inkRevision={inkRevision}
               songTitle={current.songTitle}
               performanceKey={current.performanceKey}
               songIndex={songIndex}

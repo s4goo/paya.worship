@@ -80,6 +80,18 @@ CREATE TABLE IF NOT EXISTS setlist_items (
 
 CREATE INDEX IF NOT EXISTS setlist_items_idx ON setlist_items(setlist_id, sort_order);
 
+CREATE TABLE IF NOT EXISTS sheet_ink (
+  sequence INTEGER PRIMARY KEY,
+  id TEXT NOT NULL UNIQUE,
+  item_id TEXT NOT NULL REFERENCES setlist_items(id) ON DELETE CASCADE,
+  sheet_id TEXT NOT NULL REFERENCES sheets(id) ON DELETE CASCADE,
+  tool TEXT NOT NULL,
+  color TEXT NOT NULL,
+  points TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS sheet_ink_scope_idx ON sheet_ink(item_id, sheet_id, sequence);
+
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
