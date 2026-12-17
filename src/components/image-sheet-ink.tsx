@@ -9,27 +9,29 @@ import type { Sheet } from "@/lib/types";
 import type { useSheetInk } from "@/components/use-sheet-ink";
 
 export type InkControls = ReturnType<typeof useSheetInk>;
-export type InkMode = InkTool | "view";
+export type InkMode = InkTool | "view" | "erase";
 
 export function useInkTools() {
   const [mode, setMode] = useState<InkMode>("view");
   const [color, setColor] = useState<string>(INK_COLORS[0].hex);
+  const [fingerInk, setFingerInk] = useState(true);
   function selectMode(next: InkMode) {
-    if (next !== mode && next !== "view") setColor(INK_COLORS[next === "pen" ? 0 : 3].hex);
+    if (next !== mode && (next === "pen" || next === "highlight")) setColor(INK_COLORS[next === "pen" ? 0 : 3].hex);
     setMode(next);
   }
-  return { mode, color, onMode: selectMode, onColor: setColor };
+  return { mode, color, fingerInk, onMode: selectMode, onColor: setColor, onFingerInk: setFingerInk };
 }
 
-export function ImageInkToolbar({ ink, mode, onMode, color, onColor }: {
-  ink: InkControls; mode: InkMode; onMode: (mode: InkMode) => void; color: string; onColor: (color: string) => void;
+export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools> & {
+  ink: InkControls;
 }) {
+  const { mode, onMode, color, onColor, fingerInk, onFingerInk } = tools;
   return (
     <div aria-label="악보 그리기" role="group" className="flex flex-wrap items-center gap-1.5 py-1">
-      {([["view", "보기"], ["pen", "펜"], ["highlight", "하이라이터"]] as const).map(([tool, label]) => (
+      {([["view", "보기"], ["pen", "펜"], ["highlight", "하이라이터"], ["erase", "지우개"]] as const).map(([tool, label]) => (
         <Button key={tool} tone={mode === tool ? "primary" : "ghost"} aria-pressed={mode === tool} className="min-h-11 px-2.5" onClick={() => onMode(tool)}>{label}</Button>
       ))}
-      {mode !== "view" && INK_COLORS.map(({ label, hex }) => (
+      {(mode === "pen" || mode === "highlight") && INK_COLORS.map(({ label, hex }) => (
         <button
           key={hex} type="button" aria-label={label} aria-pressed={color === hex}
           className="grid min-h-11 min-w-9 place-items-center rounded-sm border border-transparent aria-pressed:border-ink"
@@ -38,7 +40,13 @@ export function ImageInkToolbar({ ink, mode, onMode, color, onColor }: {
           <span aria-hidden="true" className="size-4 rounded-full border border-black/20" style={{ background: hex }} />
         </button>
       ))}
-      <Button tone="ghost" className="min-h-11 px-2.5" disabled={!ink.canUndo} onClick={() => void ink.undo()}>되돌리기</Button>
+      <Button tone="ghost" className="min-h-11 px-2.5" title="마지막 획 되돌리기" disabled={!ink.canUndo} onClick={ink.undo}>되돌리기</Button>
+      {mode !== "view" && (
+        <label className="hidden min-h-11 items-center gap-1.5 px-2 text-sm text-muted [@media(any-pointer:coarse)]:inline-flex">
+          <input type="checkbox" checked={fingerInk} onChange={({ target }) => onFingerInk(target.checked)} />
+          손가락 입력
+        </label>
+      )}
       {ink.error ? (
         <Button tone="ghost" className="min-h-11 text-danger" onClick={ink.retry}>동기화 다시 시도</Button>
       ) : ink.saving ? <span role="status" className="text-xs text-muted">저장 중…</span> : null}
@@ -46,27 +54,34 @@ export function ImageInkToolbar({ ink, mode, onMode, color, onColor }: {
   );
 }
 
-const Stroke = memo(function Stroke({ stroke, height }: { stroke: InkStroke; height: number }) {
+const Stroke = memo(function Stroke({ stroke, height, erasing = false }: {
+  stroke: InkStroke; height: number; erasing?: boolean;
+}) {
   const highlight = stroke.tool === "highlight";
   const width = INK_SCALE * (highlight ? 0.018 : 0.0038);
   const points = stroke.points.map(([x, y]) => `${x},${y / INK_SCALE * height}`).join(" ");
   const [x, y] = stroke.points[0];
   return (
-    <g opacity={highlight ? 0.4 : 1} style={highlight ? { mixBlendMode: "multiply" } : undefined}>
+    <g data-ink-id={stroke.id} opacity={highlight ? 0.4 : 1} style={highlight ? { mixBlendMode: "multiply" } : undefined}>
       {stroke.points.length === 1
         ? <circle cx={x} cy={y / INK_SCALE * height} r={width / 2} fill={stroke.color} />
         : <polyline points={points} fill="none" stroke={stroke.color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />}
+      {erasing && (stroke.points.length === 1
+        ? <circle cx={x} cy={y / INK_SCALE * height} r={width / 2} fill="transparent" stroke="transparent" strokeWidth={16} vectorEffect="non-scaling-stroke" />
+        : <polyline points={points} fill="none" stroke="transparent" strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
     </g>
   );
 });
 
-export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color }: {
-  sheet: Sheet; fitToScreen: boolean; ink: InkControls; mode: InkMode; color: string;
+export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color, fingerInk }: {
+  sheet: Sheet; fitToScreen: boolean; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean;
 }) {
   const [height, setHeight] = useState(0);
   const clipId = useId();
   const [draft, setDraft] = useState<InkStroke>();
   const active = useRef<{ pointerId: number; stroke: InkStroke } | undefined>(undefined);
+  const eraser = useRef<{ pointerId: number; lastX: number; lastY: number; ids: Set<string> } | undefined>(undefined);
+  const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
   const drawing = mode !== "view";
   const measureImage = useCallback((image: HTMLImageElement | null) => {
     if (image?.naturalWidth) setHeight(INK_SCALE * image.naturalHeight / image.naturalWidth);
@@ -101,6 +116,25 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color }: {
     }
   }
 
+  function eraseMarks(event: PointerEvent<SVGSVGElement>) {
+    const gesture = eraser.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const { clientX, clientY } = event;
+    const distance = Math.hypot(clientX - gesture.lastX, clientY - gesture.lastY);
+    const steps = Math.max(1, Math.ceil(distance / 6));
+    const before = gesture.ids.size;
+    for (let step = 0; step <= steps; step++) {
+      const x = gesture.lastX + (clientX - gesture.lastX) * step / steps;
+      const y = gesture.lastY + (clientY - gesture.lastY) * step / steps;
+      const mark = document.elementFromPoint(x, y)?.closest("[data-ink-id]");
+      const id = mark?.getAttribute("data-ink-id");
+      if (mark && id && event.currentTarget.contains(mark)) gesture.ids.add(id);
+    }
+    gesture.lastX = clientX;
+    gesture.lastY = clientY;
+    if (before !== gesture.ids.size) setErasePreview(new Set(gesture.ids));
+  }
+
   return (
     <div className={`relative isolate ${fitToScreen ? "h-full" : ""}`}>
       {/* Uploaded images are stored with their original dimensions. */}
@@ -120,23 +154,40 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color }: {
           className={`absolute inset-0 h-full w-full select-none ${drawing ? "touch-none cursor-crosshair" : "pointer-events-none"}`}
           onContextMenu={(event) => { if (drawing) event.preventDefault(); }}
           onPointerDown={(event) => {
-            if (mode === "view" || event.pointerType === "touch" || event.button !== 0 || active.current) return;
+            if (mode === "view" || (!fingerInk && event.pointerType === "touch") || !event.isPrimary
+              || event.button !== 0 || active.current || eraser.current) return;
             const matrix = event.currentTarget.getScreenCTM()?.inverse();
             if (!matrix) return;
             const start = point(event, matrix);
             if (start.some((coordinate) => coordinate < 0 || coordinate > INK_SCALE)) return;
             event.preventDefault();
             event.currentTarget.setPointerCapture(event.pointerId);
+            if (mode === "erase") {
+              eraser.current = { pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY, ids: new Set() };
+              eraseMarks(event);
+              return;
+            }
             const stroke = { id: createId(), tool: mode, color, points: [start] };
             active.current = { pointerId: event.pointerId, stroke };
             setDraft({ ...stroke });
           }}
           onPointerMove={(event) => {
+            if (eraser.current?.pointerId === event.pointerId) {
+              eraseMarks(event);
+              return;
+            }
             if (active.current?.pointerId !== event.pointerId) return;
             addPoints(event);
             setDraft({ ...active.current.stroke });
           }}
           onPointerUp={(event) => {
+            if (eraser.current?.pointerId === event.pointerId) {
+              eraseMarks(event);
+              ink.erase([...eraser.current.ids]);
+              eraser.current = undefined;
+              setErasePreview(undefined);
+              return;
+            }
             if (active.current?.pointerId !== event.pointerId) return;
             addPoints(event);
             const { stroke } = active.current;
@@ -145,6 +196,10 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color }: {
             ink.add(stroke);
           }}
           onLostPointerCapture={(event) => {
+            if (eraser.current?.pointerId === event.pointerId) {
+              eraser.current = undefined;
+              setErasePreview(undefined);
+            }
             if (active.current?.pointerId !== event.pointerId) return;
             active.current = undefined;
             setDraft(undefined);
@@ -152,7 +207,9 @@ export function ImageSheetInk({ sheet, fitToScreen, ink, mode, color }: {
         >
           <defs><clipPath id={clipId}><rect width={INK_SCALE} height={height} /></clipPath></defs>
           <g clipPath={`url(#${clipId})`}>
-            {ink.strokes.map((stroke) => <Stroke key={stroke.id} stroke={stroke} height={height} />)}
+            {ink.strokes.filter(({ id }) => !erasePreview?.has(id)).map((stroke) => (
+              <Stroke key={stroke.id} stroke={stroke} height={height} erasing={mode === "erase"} />
+            ))}
             {draft && <Stroke stroke={draft} height={height} />}
           </g>
         </svg>

@@ -28,7 +28,7 @@ export function FullscreenSheet({ sheet, itemId, editableInk, inkRevision, songT
   const scope = sheet && sheetKind(sheet.mime) === "image" ? { itemId, sheetId: sheet.id } : undefined;
   const ink = useSheetInk(scope, inkRevision);
   const mode = editableInk && scope ? tools.mode : "view";
-  const markup = scope ? { ink, mode, color: tools.color } : undefined;
+  const markup = scope ? { ink, mode, color: tools.color, fingerInk: tools.fingerInk } : undefined;
   const toolbar = editableInk && scope ? (
     <ImageInkToolbar ink={ink} {...tools} />
   ) : null;

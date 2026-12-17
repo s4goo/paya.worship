@@ -41,22 +41,25 @@ export async function POST(request: Request) {
   const text = await request.text();
   if (text.length > maxBody) return new Response(null, { status: 413, headers });
 
-  let operation: { stroke?: unknown; undo?: unknown } | null;
+  let operation: { stroke?: unknown; undo?: unknown; erase?: unknown } | null;
   try {
     operation = JSON.parse(text);
   } catch {
     return new Response(null, { status: 400, headers });
   }
   const stroke = operation?.stroke;
-  const undo = operation?.undo;
-  if (!isInkStroke(stroke) && !(typeof undo === "string" && isId(undo))) {
+  // Keep single-stroke undo working for already open clients.
+  const erase = operation?.erase ?? (operation?.undo === undefined ? undefined : [operation.undo]);
+  const validStroke = isInkStroke(stroke);
+  if (!validStroke && (!Array.isArray(erase) || !erase.length || erase.length > 600
+    || !erase.every((id) => typeof id === "string" && isId(id)))) {
     return new Response(null, { status: 400, headers });
   }
 
   const result = withTransaction((db) => {
     const setlistId = scopeFor(db, scope.item, scope.sheet);
     if (!setlistId) return { status: 404 };
-    if (isInkStroke(stroke)) {
+    if (validStroke) {
       const existing = db.prepare("SELECT item_id, sheet_id FROM sheet_ink WHERE id = ?").get(stroke.id);
       if (existing) return { status: existing.item_id === scope.item && existing.sheet_id === scope.sheet ? 204 : 409 };
       const count = db.prepare("SELECT COUNT(*) AS total FROM sheet_ink WHERE item_id = ? AND sheet_id = ?").get(scope.item, scope.sheet);
@@ -64,8 +67,9 @@ export async function POST(request: Request) {
       db.prepare(`
         INSERT INTO sheet_ink (id, item_id, sheet_id, tool, color, points) VALUES (?, ?, ?, ?, ?, ?)
       `).run(stroke.id, scope.item, scope.sheet, stroke.tool, stroke.color, JSON.stringify(stroke.points));
-    } else if (typeof undo === "string") {
-      db.prepare("DELETE FROM sheet_ink WHERE id = ? AND item_id = ? AND sheet_id = ?").run(undo, scope.item, scope.sheet);
+    } else {
+      const remove = db.prepare("DELETE FROM sheet_ink WHERE id = ? AND item_id = ? AND sheet_id = ?");
+      for (const id of erase as string[]) remove.run(id, scope.item, scope.sheet);
     }
     return { status: 204, setlistId };
   });
