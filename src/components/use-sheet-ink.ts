@@ -141,12 +141,12 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
   useEffect(() => {
     if (!url) return;
     let request: AbortController | undefined;
-    function read() {
+    function read(poll = false) {
       if (!url || request) return;
       const controller = new AbortController();
       request = controller;
       const etag = saved.current.get(url)?.etag;
-      void fetch(url, {
+      void fetch(poll ? `${url}&poll=1` : url, {
         cache: "no-store",
         signal: controller.signal,
         headers: etag ? { "If-None-Match": etag } : undefined,
@@ -180,7 +180,9 @@ export function useSheetInk(scope: SheetInkScope | undefined, revision: number) 
     }
     read();
     // Poll only the visible page when a live notification is lost.
-    const timer = window.setInterval(readVisible, 4_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) read(true);
+    }, 4_000);
     window.addEventListener("online", readVisible);
     window.addEventListener("pageshow", readVisible);
     document.addEventListener("visibilitychange", readVisible);

@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: localDevOrigins(),
   cacheComponents: true,
   partialPrefetching: true,
+  logging: {
+    incomingRequests: {
+      ignore: [
+        /^\/api\/maintenance\?poll=1$/,
+        /^\/api\/setlists\/ink\?item=[^&]+&sheet=[^&]+&poll=1$/,
+      ],
+    },
+  },
   experimental: {
     serverActions: {
       bodySizeLimit: "20mb",

@@ -11,11 +11,14 @@ function WatchMaintenance() {
     const controller = new AbortController();
     let checking = false;
 
-    async function check() {
+    async function check(poll = false) {
       if (checking || document.hidden) return;
       checking = true;
       try {
-        const response = await fetch("/api/maintenance", { cache: "no-store", signal: controller.signal });
+        const response = await fetch(poll ? "/api/maintenance?poll=1" : "/api/maintenance", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
         if (response.ok && (await response.json()).enabled && !controller.signal.aborted) {
           window.location.replace("/maintenance");
         }
@@ -26,15 +29,16 @@ function WatchMaintenance() {
       }
     }
 
-    void check();
-    const interval = window.setInterval(check, 3000);
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("pageshow", check);
+    const checkNow = () => { void check(); };
+    checkNow();
+    const interval = window.setInterval(() => { void check(true); }, 3000);
+    document.addEventListener("visibilitychange", checkNow);
+    window.addEventListener("pageshow", checkNow);
     return () => {
       controller.abort();
       clearInterval(interval);
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("pageshow", check);
+      document.removeEventListener("visibilitychange", checkNow);
+      window.removeEventListener("pageshow", checkNow);
     };
   }, [pathname]);
 

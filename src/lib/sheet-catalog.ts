@@ -71,11 +71,12 @@ export function sheetCatalogRoot() {
 }
 
 export function sheetCatalogRevision(root = sheetCatalogRoot()) {
-  if (!fs.existsSync(root)) return "";
+  // Read the live catalog without making the workspace a build dependency.
+  if (!fs.existsSync(/* turbopackIgnore: true */ root)) return "";
   const stamps: string[] = [];
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+  for (const entry of fs.readdirSync(/* turbopackIgnore: true */ root, { withFileTypes: true })) {
     if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
-    const dir = path.join(root, entry.name);
+    const dir = path.join(/* turbopackIgnore: true */ root, entry.name);
     stamps.push(`${entry.name}:${fileStamps(dir).join(",")}`);
   }
   return stamps.sort().join("|");
