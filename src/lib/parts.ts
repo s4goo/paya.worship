@@ -1,5 +1,6 @@
 import { createId, isId } from "./ids.ts";
 import { isSectionType, sectionMeta, type SectionType } from "./sections.ts";
+import { isInkColor, type InkColor } from "./sheet-ink.ts";
 
 export type Part = {
   id: string;
@@ -7,6 +8,7 @@ export type Part = {
   number: number | null;
   memo: string;
   scoreNote?: string;
+  highlightColor?: InkColor | null;
 };
 
 export type LegacySection = {
@@ -60,6 +62,10 @@ export function partLabel(part: Pick<Part, "type" | "number">) {
   return partOption(part.type, part.number)?.label ?? sectionMeta(part.type).ko;
 }
 
+export function partHighlightBackground(part: Part) {
+  return part.highlightColor ? `${part.highlightColor}66` : undefined;
+}
+
 export function groupConsecutiveParts(flow: readonly Part[]) {
   const groups: [Part, ...Part[]][] = [];
   for (const part of flow) {
@@ -80,10 +86,21 @@ export function sheetPartGroups(flow: readonly Part[]) {
     const label = partLabel(part);
     if (parts.length > 1) {
       const members = parts.map((entry, index) => ({ part: entry, repeat: index + 1 }));
-      if (members.filter(({ part }) => part.scoreNote?.trim()).length > 1) {
-        for (const member of members) groups.push({ label, members: [member] });
-      } else {
-        groups.push({ label: `${label}×${parts.length}`, members });
+      const runs: (typeof members)[] = [];
+      for (const member of members) {
+        const run = runs.at(-1);
+        if (run && (run[0].part.highlightColor ?? null) === (member.part.highlightColor ?? null)) {
+          run.push(member);
+        } else {
+          runs.push([member]);
+        }
+      }
+      for (const run of runs) {
+        if (run.filter(({ part }) => part.scoreNote?.trim()).length > 1) {
+          for (const member of run) groups.push({ label, members: [member] });
+        } else {
+          groups.push({ label: run.length > 1 ? `${label}×${run.length}` : label, members: run });
+        }
       }
       continue;
     }
@@ -93,7 +110,8 @@ export function sheetPartGroups(flow: readonly Part[]) {
     const member = { part, repeat: null };
     if (part.type === "verse" && part.number !== null && !part.memo && !part.scoreNote?.trim()
       && previous && last?.part.type === "verse" && last.part.number === part.number - 1
-      && last.repeat === null && !last.part.memo && !last.part.scoreNote?.trim()) {
+      && last.repeat === null && !last.part.memo && !last.part.scoreNote?.trim()
+      && (last.part.highlightColor ?? null) === (part.highlightColor ?? null)) {
       previous.label += `,${part.number}`;
       previous.members.push(member);
     } else {
@@ -127,6 +145,7 @@ export function invalidPartMessage(parts: Part[]) {
       || /[\r\n\u2028\u2029]/.test(part.scoreNote) || scoreNoteLength(part.scoreNote) > PART_SCORE_NOTE_LIMIT)) {
       return `악보 위 노트는 공백 포함 ${PART_SCORE_NOTE_LIMIT}자 이하로 한 줄에 적어 주세요.`;
     }
+    if (part.highlightColor != null && !isInkColor(part.highlightColor)) return "하이라이트 색상을 확인해 주세요.";
   }
   return null;
 }
@@ -169,13 +188,14 @@ export function readParts(raw: unknown, legacy: LegacySection[] = []): Part[] {
   const parts: Part[] = [];
   for (const item of raw) {
     if (!item || typeof item !== "object") continue;
-    const record = item as { id?: unknown; type?: unknown; number?: unknown; memo?: unknown; scoreNote?: unknown };
+    const record = item as { id?: unknown; type?: unknown; number?: unknown; memo?: unknown; scoreNote?: unknown; highlightColor?: unknown };
     if (typeof record.id !== "string" || typeof record.type !== "string" || !isSectionType(record.type)) continue;
     const number =
       record.number === null || typeof record.number === "number" ? record.number : defaultPartNumber(record.type);
     const memo = typeof record.memo === "string" ? record.memo : "";
     const part: Part = { id: record.id, type: record.type, number: partNumber(record.type, number), memo };
     if (typeof record.scoreNote === "string") part.scoreNote = record.scoreNote;
+    if (record.highlightColor === null || isInkColor(record.highlightColor)) part.highlightColor = record.highlightColor;
     parts.push(part);
   }
   return uniqueIds(parts);

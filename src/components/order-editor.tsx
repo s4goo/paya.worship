@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { closestCenter, DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
 import { PencilIcon } from "@/components/pencil-icon";
-import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, PART_SCORE_NOTE_LIMIT, partLabel, scoreNoteLength, type Part } from "@/lib/parts";
+import { createPart, PART_MEMO_LIMIT, PART_OPTIONS, PART_SCORE_NOTE_LIMIT, partHighlightBackground, partLabel, scoreNoteLength, type Part } from "@/lib/parts";
+import { INK_COLORS, type InkColor } from "@/lib/sheet-ink";
 
 const partOptions = PART_OPTIONS.map(({ label }) => ({ value: label, label }));
 const chipButton = "inline-flex h-11 min-w-10 shrink-0 items-center justify-center rounded-sm hover:bg-wash hover:text-ink focus-visible:-outline-offset-2";
@@ -28,7 +29,7 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
   return (
     <li
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{ transform: CSS.Transform.toString(transform), transition, "--part-highlight": partHighlightBackground(part) ?? "transparent" } as CSSProperties}
       className={`flex shrink-0 items-center rounded-sm border bg-sheet ${memoId ? "border-ink" : "border-line"} ${isDragging ? "opacity-40" : ""}`}
     >
       <button
@@ -39,13 +40,15 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
         aria-label={`${description} 파트 순서 옮기기`}
         className={`${chipButton} cursor-grab touch-none px-3 text-sm font-semibold text-ink active:cursor-grabbing`}
       >
-        {editingDraft ? <span aria-hidden="true" className="text-base">⋮⋮</span> : label}
+        {editingDraft ? <span aria-hidden="true" className="text-base">⋮⋮</span> : (
+          <span className="rounded-sm bg-(--part-highlight)">{label}</span>
+        )}
       </button>
       {editingDraft && (
         <Dropdown
           label={`${description} 파트 변경`}
           hideLabel
-          className="text-sm font-semibold"
+          className="text-sm font-semibold [&_.dropdown-trigger_.truncate]:rounded-sm [&_.dropdown-trigger_.truncate]:bg-(--part-highlight)"
           value={label}
           onChange={(value) => {
             const option = PART_OPTIONS.find((entry) => entry.label === value);
@@ -58,10 +61,10 @@ function SortablePart({ part, index, editingDraft, memoId, onEditMemo, onUpdate,
         type="button"
         className={`${chipButton} relative text-muted`}
         onClick={onEditMemo}
-        aria-label={`${description} 파트 노트 편집`}
+        aria-label={`${description} 파트 노트 및 하이라이트 편집`}
         aria-expanded={Boolean(memoId)}
         aria-controls={memoId}
-        title="파트 노트 편집"
+        title="파트 노트 및 하이라이트 편집"
       >
         <PencilIcon />
         {(part.scoreNote?.trim() || part.memo) && <span aria-hidden="true" className="absolute top-2 right-2 size-1.5 rounded-sm bg-ink" />}
@@ -83,13 +86,16 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
   const noteCountId = useId();
   const noteField = useRef<HTMLInputElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [memoDraft, setMemoDraft] = useState<{ part: Part; text: string; scoreNote: string } | null>(null);
+  const [memoDraft, setMemoDraft] = useState<{ part: Part; text: string; scoreNote: string; highlightColor: InkColor | null } | null>(null);
   const [savingMemo, setSavingMemo] = useState(false);
   const dragging = flow.find((part) => part.id === draggingId);
   const editingPart = flow.find((part) => part.id === memoDraft?.part.id);
   const editingPartId = memoDraft?.part.id;
-  const memoChangedRemotely = memoDraft && (editingPart?.memo !== memoDraft.part.memo || editingPart?.scoreNote !== memoDraft.part.scoreNote);
+  const memoChangedRemotely = memoDraft && (editingPart?.memo !== memoDraft.part.memo
+    || editingPart?.scoreNote !== memoDraft.part.scoreNote
+    || (editingPart?.highlightColor ?? null) !== (memoDraft.part.highlightColor ?? null));
   const scoreNote = (editingDraft && editingPart ? editingPart.scoreNote : memoDraft?.scoreNote) ?? "";
+  const highlightColor = (editingDraft && editingPart ? editingPart.highlightColor : memoDraft?.highlightColor) ?? null;
   const noteLength = scoreNoteLength(scoreNote);
   const noteTooLong = noteLength > PART_SCORE_NOTE_LIMIT;
   const sensors = useSensors(
@@ -149,6 +155,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
                         part,
                         text: part.memo,
                         scoreNote: part.scoreNote ?? "",
+                        highlightColor: part.highlightColor ?? null,
                       });
                     }}
                     onUpdate={updatePart}
@@ -165,13 +172,38 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
         <DragOverlay dropAnimation={null}>
           {dragging && (
             <div aria-hidden="true" className="flex h-full items-center rounded-sm border border-ink bg-sheet px-3 text-sm font-semibold text-ink shadow-sm">
-              {partLabel(dragging)}
+              <span className="rounded-sm" style={{ backgroundColor: partHighlightBackground(dragging) }}>{partLabel(dragging)}</span>
             </div>
           )}
         </DragOverlay>
       </DndContext>
       {memoDraft && (
         <div id={memoId} className="max-w-lg space-y-2 rounded-sm border border-line bg-sheet p-3">
+          <div role="group" aria-label="파트 하이라이트 색상">
+            <p className="text-sm font-semibold">{partLabel(editingPart ?? memoDraft.part)} 하이라이트 색상</p>
+            <div className="mt-1 flex flex-wrap items-center gap-1">
+              {([{ label: "없음", hex: null }, ...INK_COLORS] as const).map(({ label, hex }) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-label={label === "없음" ? "하이라이트 없음" : `${label} 하이라이트`}
+                  aria-pressed={highlightColor === hex}
+                  title={label}
+                  disabled={savingMemo || !editingPart || (!editingDraft && Boolean(memoChangedRemotely))}
+                  className="grid min-h-11 min-w-11 place-items-center rounded-sm border border-transparent hover:bg-wash aria-pressed:border-ink disabled:opacity-40"
+                  onClick={() => editingDraft && editingPart
+                    ? updatePart({ ...editingPart, highlightColor: hex })
+                    : setMemoDraft({ ...memoDraft, highlightColor: hex })}
+                >
+                  {hex === null ? (
+                    <span aria-hidden="true" className="text-sm text-muted">없음</span>
+                  ) : (
+                    <span aria-hidden="true" className="size-5 rounded-full border border-black/20" style={{ backgroundColor: hex }} />
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
           <label className="block">
             <span className="mb-1 block text-sm font-semibold">{partLabel(editingPart ?? memoDraft.part)} 악보 위 노트</span>
             <input
@@ -205,7 +237,7 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
           </details>
           {!editingDraft && memoChangedRemotely && !savingMemo && (
             <p role="alert" className="text-sm text-danger">
-              {editingPart ? "다른 기기에서 이 메모를 수정했습니다. 작성 중인 메모를 복사한 뒤 다시 열어 주세요." : "이 파트가 삭제됐습니다. 작성 중인 메모는 복사할 수 있습니다."}
+              {editingPart ? "다른 기기에서 이 파트를 수정했습니다. 작성 중인 메모를 복사한 뒤 다시 열어 주세요." : "이 파트가 삭제됐습니다. 작성 중인 메모는 복사할 수 있습니다."}
             </p>
           )}
           <div className="flex gap-2">
@@ -213,13 +245,14 @@ export function OrderEditor({ flow, onChange, editingDraft = false }: {
               <Button className="min-h-11" disabled={savingMemo || noteTooLong || Boolean(memoChangedRemotely)} onClick={async () => {
                 if (!editingPart) return;
                 const memo = memoDraft.text.trim();
-                if (memo === editingPart.memo && scoreNote === (editingPart.scoreNote ?? "")) {
+                if (memo === editingPart.memo && scoreNote === (editingPart.scoreNote ?? "")
+                  && highlightColor === (editingPart.highlightColor ?? null)) {
                   setMemoDraft(null);
                   return;
                 }
                 setSavingMemo(true);
                 try {
-                  if (await updatePart({ ...editingPart, memo, scoreNote }) !== false) setMemoDraft(null);
+                  if (await updatePart({ ...editingPart, memo, scoreNote, highlightColor }) !== false) setMemoDraft(null);
                 } finally {
                   setSavingMemo(false);
                 }

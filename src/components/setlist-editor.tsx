@@ -312,7 +312,7 @@ function LiveEditor({ setlist, songs, sync, inkRevision }: { setlist: SetlistDet
             </div>
             <div className="mt-4">
               <h3 className="text-sm font-semibold">파트 순서</h3>
-              <p className="mt-1 text-sm text-muted">상자 안에서 파트를 끌어 순서를 바꿉니다.</p>
+              <p className="mt-1 text-sm text-muted">파트를 끌어 순서를 바꾸고, 연필 아이콘으로 노트와 하이라이트 색상을 편집합니다.</p>
               <div className="mt-3">
                 <OrderEditor
                   flow={item.flow}

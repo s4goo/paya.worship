@@ -10,6 +10,12 @@ export const INK_COLORS = [
   { label: "초록", hex: "#36b766" },
 ] as const;
 
+export type InkColor = typeof INK_COLORS[number]["hex"];
+
+export function isInkColor(color: unknown): color is InkColor {
+  return INK_COLORS.some(({ hex }) => hex === color);
+}
+
 export type InkTool = "pen" | "highlight";
 export type InkPoint = [number, number];
 export const INK_SEGMENT_LIMIT = 128;
@@ -42,6 +48,6 @@ export function isInkStroke(input: unknown): input is InkStroke {
   const { id, tool, color, points } = input as Partial<InkStroke>;
   return typeof id === "string" && isId(id)
     && (tool === "pen" || tool === "highlight")
-    && INK_COLORS.some(({ hex }) => hex === color)
+    && isInkColor(color)
     && (Array.isArray(points) ? validPath(points, 0, INK_SCALE) : validScorePoints(points));
 }

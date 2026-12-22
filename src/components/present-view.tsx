@@ -14,7 +14,7 @@ import { IMAGE_SHEET_KEY_LOCKED, sheetKind, sheetOptionLabel } from "@/lib/sheet
 import { useSetlistUpdates } from "@/components/use-setlist-updates";
 import { useSetlistSelection } from "@/components/use-setlist-selection";
 import { formatServiceDate } from "@/lib/format";
-import { sheetPartGroups, type Part } from "@/lib/parts";
+import { partHighlightBackground, sheetPartGroups, type Part } from "@/lib/parts";
 
 import { stepKey } from "@/lib/transpose";
 import type { SetlistDetail } from "@/lib/types";
@@ -36,6 +36,7 @@ function PartOrder({ flow }: { flow: Part[] }) {
           const id = members[0].part.id;
           const hasMemo = members.some(({ part }) => part.memo);
           const expanded = openGroup === groups[index];
+          const backgroundColor = partHighlightBackground(members[0].part);
           return (
             <li key={id} className="flex min-w-0 max-w-full items-end">
               <div className="flex min-w-0 flex-col items-center">
@@ -50,7 +51,8 @@ function PartOrder({ flow }: { flow: Part[] }) {
                 {hasMemo ? (
                   <button
                     type="button"
-                    className="cursor-pointer whitespace-nowrap underline decoration-dotted underline-offset-4"
+                    className="cursor-pointer rounded-sm whitespace-nowrap underline decoration-dotted underline-offset-4"
+                    style={{ backgroundColor }}
                     aria-label={`${label} 파트 메모`}
                     aria-expanded={expanded}
                     aria-controls={memoId}
@@ -58,7 +60,7 @@ function PartOrder({ flow }: { flow: Part[] }) {
                   >
                     {label}
                   </button>
-                ) : <span className="whitespace-nowrap">{label}</span>}
+                ) : <span className="rounded-sm whitespace-nowrap" style={{ backgroundColor }}>{label}</span>}
               </div>
               {index < groups.length - 1 && <span aria-hidden="true" className="shrink-0 whitespace-pre">{" - "}</span>}
             </li>

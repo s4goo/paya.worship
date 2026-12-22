@@ -1,6 +1,7 @@
 "use server";
 
 import type { SQLOutputValue } from "node:sqlite";
+import { isDeepStrictEqual } from "node:util";
 import { redirect } from "next/navigation";
 import { getDb, withTransaction } from "@/lib/db";
 import { isIsoDate } from "@/lib/format";
@@ -245,7 +246,7 @@ export async function setItemFlow(itemId: string, flow: Part[], expected: Part[]
     if (!row) return { error: "콘티에서 곡을 찾지 못했습니다." };
     const setlistId = text(row.setlistId);
     const current = readSetlist(db, setlistId)?.items.find((item) => item.id === itemId);
-    if (JSON.stringify(current?.flow) !== JSON.stringify(expected)) return { error: CONFLICT_MESSAGE };
+    if (!isDeepStrictEqual(current?.flow, expected)) return { error: CONFLICT_MESSAGE };
     db.prepare("UPDATE setlist_items SET flow = ? WHERE id = ?").run(JSON.stringify(flow), itemId);
     touch(db, setlistId);
     return { setlistId };

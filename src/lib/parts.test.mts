@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isId } from "./ids.ts";
-import { createPart, groupConsecutiveParts, invalidPartMessage, PART_MEMO_LIMIT, PART_OPTIONS, partLabel, readParts, sheetPartGroups } from "./parts.ts";
+import { createPart, groupConsecutiveParts, invalidPartMessage, PART_MEMO_LIMIT, PART_OPTIONS, partHighlightBackground, partLabel, readParts, sheetPartGroups } from "./parts.ts";
+import { INK_COLORS, type InkColor } from "./sheet-ink.ts";
 
 test("offers the requested parts in order and preserves unnumbered parts on reload", () => {
   const expected = ["Intro", "V", "V1", "V2", "V3", "V4", "PC", "C", "C1", "C2", "C3", "C4", "B", "B1", "B2", "Tag", "Outro"];
@@ -67,6 +68,40 @@ test("checks the score note length including spaces without restricting legacy m
   assert.equal(invalidPartMessage([part]), null);
   assert.ok(invalidPartMessage([{ ...part, scoreNote: part.scoreNote + "하" }]));
   assert.ok(invalidPartMessage([{ ...part, scoreNote: "두 줄\n노트" }]));
+});
+
+test("preserves all ink colors, explicit removal and legacy parts on reload", () => {
+  const original = createPart("chorus");
+  const colored = INK_COLORS.map(({ hex }) => ({ ...createPart("chorus"), highlightColor: hex }));
+  const cleared = { ...createPart("chorus"), highlightColor: null };
+  const flow = [...colored, original, cleared];
+  assert.equal(invalidPartMessage(flow), null);
+  assert.deepEqual(readParts(JSON.parse(JSON.stringify(flow))), flow);
+  assert.equal(partHighlightBackground(colored[3]), "#facc1566");
+  assert.equal(partHighlightBackground(cleared), undefined);
+  const invalid = { ...original, highlightColor: "#ff0000" as InkColor };
+  assert.ok(invalidPartMessage([invalid]));
+  assert.deepEqual(readParts([invalid]), [original]);
+});
+
+test("splits repeats and consecutive verses by highlight color, preserving repeat notes", () => {
+  const yellow = "#facc15";
+  const blue = "#2563eb";
+  const parts = [
+    { ...createPart("chorus"), highlightColor: yellow },
+    { ...createPart("chorus"), highlightColor: yellow },
+    { ...createPart("chorus"), highlightColor: blue, scoreNote: "build up" },
+    createPart("chorus"),
+    { ...createPart("chorus"), highlightColor: null },
+    { ...createPart("verse", 1), highlightColor: yellow },
+    { ...createPart("verse", 2), highlightColor: blue },
+    { ...createPart("verse", 3), highlightColor: blue },
+  ] as const;
+  const groups = sheetPartGroups(parts);
+  assert.deepEqual(groups.map(({ label }) => label), ["C×2", "C", "C×2", "V1", "V2,3"]);
+  assert.deepEqual(groups.map(({ members }) => members[0].part.highlightColor), [yellow, blue, undefined, yellow, blue]);
+  assert.deepEqual(groups[1].members, [{ part: parts[2], repeat: 3 }]);
+  assert.deepEqual(groups.flatMap(({ members }) => members.map(({ part }) => part)), parts);
 });
 
 test("adds parts when the browser lacks randomUUID on local HTTP", () => {
