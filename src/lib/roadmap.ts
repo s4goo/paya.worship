@@ -1,6 +1,7 @@
 export type RoadmapUpdate = {
   title: string;
   description: string;
+  issueNumber?: number;
 };
 
 export type UpdateRelease = {
@@ -10,10 +11,63 @@ export type UpdateRelease = {
   changes: readonly string[];
 };
 
-export const plannedUpdates: readonly RoadmapUpdate[] = [];
+export const roadmapIssuesUrl = "https://github.com/s4goo/paya.worship/issues";
+
+// Open feature issues, summarized for the worship team.
+export const plannedUpdates: readonly RoadmapUpdate[] = [
+  {
+    issueNumber: 15,
+    title: "악보 그룹과 키 변경",
+    description: "같은 악보의 여러 키 버전을 묶어 연주 키에 맞는 악보를 쉽게 선택할 수 있도록 개선합니다.",
+  },
+  {
+    issueNumber: 14,
+    title: "오프라인 사용",
+    description: "인터넷 연결이 불안정한 환경에서도 콘티와 악보를 확인할 수 있도록 오프라인 지원을 준비합니다.",
+  },
+  {
+    issueNumber: 8,
+    title: "악보 파일 관리 방식 검토",
+    description: "인터랙티브 악보 파일의 저장 방식과 공개 범위를 개선할 수 있는 방법을 검토합니다.",
+  },
+  {
+    issueNumber: 7,
+    title: "전체화면 리허설 타이머",
+    description: "전체화면 모드에서 리허설에 걸린 시간을 확인할 수 있도록 타이머를 추가할 계획입니다.",
+  },
+  {
+    issueNumber: 6,
+    title: "전체화면 기기 간 동기화",
+    description: "여러 기기에서 전체화면의 진행 상태를 공유하고 사용자별 설정을 적용할 수 있도록 준비합니다.",
+  },
+  {
+    issueNumber: 5,
+    title: "관리자 페이지",
+    description: "서비스 운영과 관리에 필요한 기능을 이용할 수 있는 관리자 화면을 마련할 계획입니다.",
+  },
+  {
+    issueNumber: 4,
+    title: "자동 이메일 안내",
+    description: "서비스의 주요 안내를 이메일로 자동 발송할 수 있도록 이메일 연동 기능을 추가할 계획입니다.",
+  },
+  {
+    issueNumber: 2,
+    title: "계정 연동",
+    description: "개인 계정으로 로그인하여 서비스를 이용할 수 있도록 계정 연동 기능을 준비합니다.",
+  },
+];
 
 // User-facing summaries of the changes recorded in Git, newest first.
 export const updateHistory: readonly UpdateRelease[] = [
+  {
+    date: "2026-12-21",
+    version: "0.6.18",
+    title: "업데이트 로드맵 개선",
+    changes: [
+      "현재 버전을 초록색으로 강조하고 이전 업데이트를 타임라인으로 확인할 수 있습니다.",
+      "앞으로 추가될 기능과 관련 GitHub 이슈를 확인할 수 있습니다.",
+    ],
+  },
   {
     date: "2026-12-21",
     version: "0.6.17",
