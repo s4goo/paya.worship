@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import { MaintenanceLoginButton } from "@/components/maintenance-login-button";
 
-const menuItemClass = "inline-flex min-h-11 items-center px-3 text-sm font-medium";
+const menuItemClass = "min-h-11 items-center px-3 text-sm font-medium";
 const inactiveMenuItemClass = "text-muted hover:text-ink";
 
 const links = [
@@ -16,10 +16,12 @@ const links = [
 
 export function AppHeader({ version }: { version: string }) {
   const pathname = usePathname();
+  const roadmapActive = pathname === "/roadmap";
   const navRef = useRef<HTMLElement>(null);
   const [bar, setBar] = useState<CSSProperties>();
 
   useLayoutEffect(() => {
+    if (roadmapActive) return;
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>("[aria-current='page']");
     const label = current?.querySelector("span");
@@ -40,7 +42,7 @@ export function AppHeader({ version }: { version: string }) {
     observer.observe(nav);
     observer.observe(label);
     return () => observer.disconnect();
-  }, [pathname]);
+  }, [pathname, roadmapActive]);
 
   return (
     <header className="app-menu sticky top-0 z-30 border-line bg-sheet phone:border-b desktop:z-auto desktop:overflow-hidden desktop:bg-menu">
@@ -52,7 +54,7 @@ export function AppHeader({ version }: { version: string }) {
         <div id="desk-nav" className="desk-nav">
           <div>
             <nav ref={navRef} className="relative flex gap-1 pt-2 tablet:pt-0 desktop:flex-col desktop:gap-0 desktop:pt-8" aria-label="주요">
-              <span aria-hidden="true" className="desk-tab-bar" style={bar} hidden={!bar} />
+              <span aria-hidden="true" className="desk-tab-bar" style={bar} hidden={!bar || roadmapActive} />
               {links.map((link) => {
                 const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
                 return (
@@ -60,17 +62,31 @@ export function AppHeader({ version }: { version: string }) {
                     key={link.href}
                     href={link.href}
                     aria-current={active ? "page" : undefined}
-                    className={`${menuItemClass} ${active ? "text-ink" : inactiveMenuItemClass}`}
+                    className={`inline-flex ${menuItemClass} ${active ? "text-ink" : inactiveMenuItemClass}`}
                   >
                     <span>{link.label}</span>
                   </Link>
                 );
               })}
+              <Link
+                href="/roadmap"
+                aria-current={roadmapActive ? "page" : undefined}
+                className={`hidden phone:inline-flex ${menuItemClass} ${roadmapActive ? "text-ink" : inactiveMenuItemClass} whitespace-nowrap`}
+              >
+                업데이트 로드맵
+              </Link>
             </nav>
           </div>
         </div>
-        <div className="app-account hidden tablet:block desktop:block">
-          <MaintenanceLoginButton className={`${menuItemClass} ${inactiveMenuItemClass} whitespace-nowrap`} />
+        <div className="app-account hidden tablet:flex desktop:flex desktop:flex-col desktop:items-start">
+          <Link
+            href="/roadmap"
+            aria-current={roadmapActive ? "page" : undefined}
+            className={`inline-flex ${menuItemClass} ${roadmapActive ? "text-ink underline underline-offset-4" : inactiveMenuItemClass} whitespace-nowrap`}
+          >
+            업데이트 로드맵
+          </Link>
+          <MaintenanceLoginButton className={`inline-flex ${menuItemClass} ${inactiveMenuItemClass} whitespace-nowrap`} />
         </div>
         <p className="app-version">{version}</p>
       </div>
