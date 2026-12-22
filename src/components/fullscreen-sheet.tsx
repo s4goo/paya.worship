@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/button";
-import { ImageInkToolbar, useInkTools } from "@/components/image-sheet-ink";
+import { InkToolbar, useInkTools } from "@/components/image-sheet-ink";
 import { SelectedSheet } from "@/components/selected-sheet";
 import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind } from "@/lib/sheet-selection";
@@ -28,12 +28,12 @@ export function FullscreenSheet({ sheet, itemId, editableInk, showImageInfo, ink
   const titleId = useId();
   const [open, setOpen] = useState(false);
   const tools = useInkTools();
-  const scope = sheet && sheetKind(sheet.mime) === "image" ? { itemId, sheetId: sheet.id } : undefined;
+  const scope = sheet ? { itemId, sheetId: sheet.id } : undefined;
   const ink = useSheetInk(scope, inkRevision);
   const mode = editableInk && scope ? tools.mode : "view";
   const markup = scope ? { ink, ...tools, mode } : undefined;
-  const toolbar = editableInk && scope ? (
-    <ImageInkToolbar key={`${scope.itemId}:${scope.sheetId}`} ink={ink} {...tools} />
+  const toolbar = editableInk && sheet ? (
+    <InkToolbar key={`${itemId}:${sheet.id}`} interactive={sheetKind(sheet.mime) === "interactive"} ink={ink} {...tools} />
   ) : null;
   const firstSong = songIndex === 0;
   const lastSong = songIndex >= songCount - 1;

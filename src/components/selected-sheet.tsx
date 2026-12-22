@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ScoreView } from "@/components/score-view";
-import { ImageInkToolbar, ImageSheetInk, SheetImage, useInkTools, type InkControls, type InkMode } from "@/components/image-sheet-ink";
+import { InkToolbar, ImageSheetInk, SheetImage, useInkTools, type Markup } from "@/components/image-sheet-ink";
 import { usePreparedSheetImage } from "@/components/use-prepared-sheet-image";
 import { useSheetInk } from "@/components/use-sheet-ink";
 import { sheetKind, sheetOptionLabel } from "@/lib/sheet-selection";
@@ -12,7 +12,7 @@ export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, mark
   fitToScreen?: boolean;
   showImageInfo?: boolean;
   beforeScore?: ReactNode;
-  markup?: { ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void };
+  markup?: Markup;
 }) {
   const image = sheet && sheetKind(sheet.mime) === "image" ? sheet : undefined;
   const prepared = usePreparedSheetImage(image?.id);
@@ -20,7 +20,7 @@ export function SelectedSheet({ sheet, performanceKey, fitToScreen = false, mark
   if (!sheet) {
     score = <p className={`text-sm text-muted ${fitToScreen ? "p-4" : ""}`}>표시할 악보를 선택해 주세요.</p>;
   } else if (!image) {
-    score = <ScoreView sheetId={sheet.id} songId={sheet.songId} fromKey={sheet.sheetKey} toKey={performanceKey} fitToScreen={fitToScreen} />;
+    score = <ScoreView key={sheet.id} sheetId={sheet.id} songId={sheet.songId} fromKey={sheet.sheetKey} toKey={performanceKey} fitToScreen={fitToScreen} markup={markup} />;
   } else if (markup) {
     score = <ImageSheetInk key={image.id} sheet={image} prepared={prepared} fitToScreen={fitToScreen} {...markup} />;
   } else {
@@ -54,11 +54,11 @@ export function EditableSheetPreview({ sheet, performanceKey, itemId, inkRevisio
   sheet?: Sheet; performanceKey: string; itemId: string; inkRevision: number;
 }) {
   const tools = useInkTools();
-  const scope = sheet && sheetKind(sheet.mime) === "image" ? { itemId, sheetId: sheet.id } : undefined;
+  const scope = sheet ? { itemId, sheetId: sheet.id } : undefined;
   const ink = useSheetInk(scope, inkRevision);
   return (
     <>
-      {scope && <ImageInkToolbar key={scope.sheetId} ink={ink} {...tools} />}
+      {sheet && <InkToolbar key={sheet.id} interactive={sheetKind(sheet.mime) === "interactive"} ink={ink} {...tools} />}
       <SelectedSheet sheet={sheet} performanceKey={performanceKey} markup={scope ? { ink, ...tools } : undefined} />
     </>
   );

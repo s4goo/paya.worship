@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useId, useRef, useState, type PointerEvent } from "react";
 import { Button } from "@/components/button";
+import { anchorScoreInk, projectScoreInk, type ScoreLayout } from "@/lib/score-ink";
 import { createId } from "@/lib/ids";
 import { INK_COLORS, INK_POINT_LIMIT, INK_SCALE, type InkPoint, type InkStroke, type InkTool } from "@/lib/sheet-ink";
 import type { PreparedImage } from "@/components/sheet-cache";
@@ -11,6 +12,11 @@ import type { useSheetInk } from "@/components/use-sheet-ink";
 
 export type InkControls = ReturnType<typeof useSheetInk>;
 export type InkMode = InkTool | "view" | "erase";
+
+export type Markup = {
+  ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void; snap: boolean;
+};
+type Draft = InkStroke & { points: InkPoint[] };
 
 type FingerScroll = {
   pointerId: number;
@@ -39,6 +45,7 @@ export function useInkTools() {
   const [mode, setMode] = useState<InkMode>("view");
   const [color, setColor] = useState<string>(INK_COLORS[0].hex);
   const [fingerInk, setFingerInk] = useState(true);
+  const [snap, setSnap] = useState(false);
   const penDetected = useRef(false);
   function selectMode(next: InkMode) {
     if (next !== mode && (next === "pen" || next === "highlight")) setColor(INK_COLORS[next === "pen" ? 0 : 3].hex);
@@ -49,11 +56,12 @@ export function useInkTools() {
     penDetected.current = true;
     setFingerInk(false);
   }
-  return { mode, color, fingerInk, detectPen, onMode: selectMode, onColor: setColor, onFingerInk: setFingerInk };
+  return { mode, color, snap, onSnap: setSnap, fingerInk, detectPen, onMode: selectMode, onColor: setColor, onFingerInk: setFingerInk };
 }
 
-export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools> & {
+export function InkToolbar({ ink, interactive, ...tools }: ReturnType<typeof useInkTools> & {
   ink: InkControls;
+  interactive: boolean;
 }) {
   const { mode, onMode, color, onColor, fingerInk, onFingerInk } = tools;
   const clearDialog = useRef<HTMLDialogElement>(null);
@@ -87,7 +95,7 @@ export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools
       >
         <h3 id={clearTitle} className="text-lg font-semibold">이 악보의 필기를 모두 지울까요?</h3>
         <p id={clearDescription} className="text-sm text-muted">
-          이 콘티에서 현재 이미지 악보에 남긴 모든 펜과 하이라이터 자국이 지워집니다. 팀원 화면에도 반영되며 되돌릴 수 없습니다.
+          이 콘티에서 현재 악보에 남긴 모든 펜과 하이라이터 자국이 지워집니다. 팀원 화면에도 반영되며 되돌릴 수 없습니다.
         </p>
         <div className="flex justify-end gap-2">
           <Button autoFocus tone="ghost" className="min-h-11" onClick={() => clearDialog.current?.close()}>취소</Button>
@@ -97,6 +105,15 @@ export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools
           }}>모두 지우기</Button>
         </div>
       </dialog>
+      {interactive && mode === "highlight" && (
+        <label className="inline-flex min-h-11 items-center gap-1.5 px-2 text-sm text-muted">
+          <input type="checkbox" checked={tools.snap} onChange={({ target }) => tools.onSnap(target.checked)} />
+          자동 강조
+        </label>
+      )}
+      {interactive && mode === "highlight" && tools.snap && (
+        <span className="text-xs text-muted">코드·음표를 누르거나 드래그하세요. 빈 곳에서 시작하면 마디를 강조합니다.</span>
+      )}
       {mode !== "view" && (
         <label className="hidden min-h-11 items-center gap-1.5 px-2 text-sm text-muted [@media(any-pointer:coarse)]:inline-flex">
           <input type="checkbox" checked={fingerInk} onChange={({ target }) => onFingerInk(target.checked)} />
@@ -113,21 +130,21 @@ export function ImageInkToolbar({ ink, ...tools }: ReturnType<typeof useInkTools
   );
 }
 
-const Stroke = memo(function Stroke({ stroke, height, erasing = false }: {
-  stroke: InkStroke; height: number; erasing?: boolean;
+const Stroke = memo(function Stroke({ stroke, height, layout, erasing = false }: {
+  stroke: InkStroke; height: number; layout?: ScoreLayout; erasing?: boolean;
 }) {
   const highlight = stroke.tool === "highlight";
-  const width = INK_SCALE * (highlight ? 0.018 : 0.0038);
-  const points = stroke.points.map(([x, y]) => `${x},${y / INK_SCALE * height}`).join(" ");
-  const [x, y] = stroke.points[0];
+  const width = layout ? layout.unit * (highlight ? 2 : 0.35) : INK_SCALE * (highlight ? 0.018 : 0.0038);
+  const lines = Array.isArray(stroke.points)
+    ? [layout ? stroke.points : stroke.points.map(([x, y]): InkPoint => [x, y / INK_SCALE * height])]
+    : layout ? projectScoreInk(layout, stroke.points) : [];
+  if (!lines.length) return null;
+  const path = lines.map((line) => `M${line.join(" ")}${line.length === 1 ? " l0 0" : ""}`).join(" ");
   return (
-    <g data-ink-id={stroke.id} opacity={highlight ? 0.4 : 1} style={highlight ? { mixBlendMode: "multiply" } : undefined}>
-      {stroke.points.length === 1
-        ? <circle cx={x} cy={y / INK_SCALE * height} r={width / 2} fill={stroke.color} />
-        : <polyline points={points} fill="none" stroke={stroke.color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" />}
-      {erasing && (stroke.points.length === 1
-        ? <circle cx={x} cy={y / INK_SCALE * height} r={width / 2} fill="transparent" stroke="transparent" strokeWidth={16} vectorEffect="non-scaling-stroke" />
-        : <polyline points={points} fill="none" stroke="transparent" strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />)}
+    <g data-ink-id={stroke.id} opacity={highlight ? 0.4 : 1} style={highlight ? { mixBlendMode: "multiply" } : undefined}
+      fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} stroke={stroke.color} strokeWidth={width} />
+      {erasing && <path d={path} stroke="transparent" strokeWidth={16} vectorEffect="non-scaling-stroke" />}
     </g>
   );
 });
@@ -159,23 +176,47 @@ export function SheetImage({ prepared, sheetId, label, className, fitToScreen, d
   );
 }
 
-export function ImageSheetInk({ sheet, fitToScreen, prepared, ink, mode, color, fingerInk, detectPen }: {
-  sheet: Sheet; fitToScreen: boolean; prepared: PreparedImage | null | undefined; ink: InkControls; mode: InkMode; color: string; fingerInk: boolean; detectPen: () => void;
+export function ImageSheetInk({ sheet, fitToScreen, prepared, ...markup }: Markup & {
+  sheet: Sheet; fitToScreen: boolean; prepared: PreparedImage | null | undefined;
 }) {
   const [measured, setMeasured] = useState(0);
   const preparedHeight = prepared && prepared.width > 0 ? INK_SCALE * prepared.height / prepared.width : 0;
   const height = preparedHeight || measured;
-  const clipId = useId();
-  const [draft, setDraft] = useState<InkStroke>();
-  const active = useRef<{ pointerId: number; stroke: InkStroke } | undefined>(undefined);
-  const eraser = useRef<{ pointerId: number; lastX: number; lastY: number; ids: Set<string> } | undefined>(undefined);
-  const fingerScroll = useRef<FingerScroll | undefined>(undefined);
-  const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
-  const drawing = mode !== "view";
   const measureImage = useCallback((image: HTMLImageElement | null) => {
     if (image?.naturalWidth) setMeasured(INK_SCALE * image.naturalHeight / image.naturalWidth);
   }, []);
 
+  return (
+    <div
+      className={`relative isolate ${fitToScreen ? "h-full" : ""}`}
+      onPointerEnter={(event) => { if (event.pointerType === "pen") markup.detectPen(); }}
+    >
+      <SheetImage
+        prepared={prepared}
+        sheetId={sheet.id}
+        label={sheetOptionLabel(sheet)}
+        fitToScreen={fitToScreen}
+        draggable={false}
+        className={fitToScreen ? "h-full w-full object-contain" : "h-auto w-full"}
+        onLoad={preparedHeight ? undefined : measureImage}
+      />
+      {height > 0 && <InkSurface width={INK_SCALE} height={height} fitToScreen={fitToScreen} {...markup} />}
+    </div>
+  );
+}
+
+// Image sheets retain their normalized 0..10000 coordinates. For MusicXML
+// the live draft uses SVG units until we can anchor the complete gesture.
+export function InkSurface({ width, height, fitToScreen, layout, ink, mode, color, fingerInk, detectPen, snap }: Markup & {
+  width: number; height: number; fitToScreen: boolean; layout?: ScoreLayout;
+}) {
+  const clipId = useId();
+  const [draft, setDraft] = useState<Draft>();
+  const active = useRef<{ pointerId: number; stroke: Draft } | undefined>(undefined);
+  const eraser = useRef<{ pointerId: number; lastX: number; lastY: number; ids: Set<string> } | undefined>(undefined);
+  const fingerScroll = useRef<FingerScroll | undefined>(undefined);
+  const [erasePreview, setErasePreview] = useState<ReadonlySet<string>>();
+  const drawing = mode !== "view";
   function stopFingerScroll() {
     const gesture = fingerScroll.current;
     if (gesture?.frame !== undefined) window.cancelAnimationFrame(gesture.frame);
@@ -184,11 +225,12 @@ export function ImageSheetInk({ sheet, fitToScreen, prepared, ink, mode, color, 
 
   function point(event: Pick<PointerEvent, "clientX" | "clientY">, matrix: DOMMatrix) {
     const position = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix);
+    if (layout) return [Math.round(position.x * 10) / 10, Math.round(position.y * 10) / 10] satisfies InkPoint;
     return [Math.round(position.x), Math.round(position.y / height * INK_SCALE)] satisfies InkPoint;
   }
 
-  function clamp(coordinate: number) {
-    return Math.min(INK_SCALE, Math.max(0, coordinate));
+  function clamp(coordinate: number, index: number) {
+    return Math.min(layout ? (index ? height : width) : INK_SCALE, Math.max(0, coordinate));
   }
 
   function addPoints(event: PointerEvent<SVGSVGElement>) {
@@ -230,124 +272,117 @@ export function ImageSheetInk({ sheet, fitToScreen, prepared, ink, mode, color, 
     if (before !== gesture.ids.size) setErasePreview(new Set(gesture.ids));
   }
 
+  const smart = layout && snap && draft?.tool === "highlight";
+  const preview = smart ? { ...draft, points: anchorScoreInk(layout, draft.points, true) } : draft;
   return (
-    <div
-      className={`relative isolate ${fitToScreen ? "h-full" : ""}`}
+    <svg
+      aria-hidden="true"
+      stroke="none"
+      width={width} height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={`${layout ? "" : "absolute inset-0 h-full w-full"} select-none ${drawing ? "touch-none cursor-crosshair" : "pointer-events-none"}`}
       onPointerEnter={(event) => { if (event.pointerType === "pen") detectPen(); }}
-    >
-      <SheetImage
-        prepared={prepared}
-        sheetId={sheet.id}
-        label={sheetOptionLabel(sheet)}
-        fitToScreen={fitToScreen}
-        draggable={false}
-        className={fitToScreen ? "h-full w-full object-contain" : "h-auto w-full"}
-        onLoad={preparedHeight ? undefined : measureImage}
-      />
-      {height > 0 && (
-        <svg
-          aria-hidden="true"
-          viewBox={`0 0 ${INK_SCALE} ${height}`}
-          className={`absolute inset-0 h-full w-full select-none ${drawing ? "touch-none cursor-crosshair" : "pointer-events-none"}`}
-          onContextMenu={(event) => { if (drawing) event.preventDefault(); }}
-          onPointerDown={(event) => {
-            if (event.pointerType === "pen") {
-              detectPen();
-              stopFingerScroll();
-            }
-            if (mode === "view" || !event.isPrimary || event.button !== 0 || active.current || eraser.current) return;
-            if (!fingerInk && event.pointerType === "touch") {
-              if (!fitToScreen) {
-                event.currentTarget.setPointerCapture(event.pointerId);
-                // Screen coordinates stay independent of the scroll and browser toolbar.
-                fingerScroll.current = {
-                  pointerId: event.pointerId,
-                  startScreenY: event.screenY,
-                  startScrollY: window.scrollY,
-                  screenY: event.screenY,
-                  scale: window.visualViewport?.scale || 1,
-                };
-              }
-              return;
-            }
-            const matrix = event.currentTarget.getScreenCTM()?.inverse();
-            if (!matrix) return;
-            const start = point(event, matrix);
-            if (start.some((coordinate) => coordinate < 0 || coordinate > INK_SCALE)) return;
-            event.preventDefault();
+      onContextMenu={(event) => { if (drawing) event.preventDefault(); }}
+      onPointerDown={(event) => {
+        if (event.pointerType === "pen") {
+          detectPen();
+          stopFingerScroll();
+        }
+        if (mode === "view" || !event.isPrimary || event.button !== 0 || active.current || eraser.current) return;
+        if (!fingerInk && event.pointerType === "touch") {
+          if (!fitToScreen) {
             event.currentTarget.setPointerCapture(event.pointerId);
-            if (mode === "erase") {
-              eraser.current = { pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY, ids: new Set() };
-              eraseMarks(event);
-              return;
-            }
-            const stroke = { id: createId(), tool: mode, color, points: [start] };
-            active.current = { pointerId: event.pointerId, stroke };
-            setDraft({ ...stroke });
-          }}
-          onPointerMove={(event) => {
-            const scroll = fingerScroll.current;
-            if (scroll?.pointerId === event.pointerId) {
-              scroll.screenY = event.screenY;
-              if (scroll.frame === undefined) {
-                const surface = event.currentTarget;
-                scroll.frame = window.requestAnimationFrame(() => {
-                  scroll.frame = undefined;
-                  if (fingerScroll.current === scroll && surface.isConnected) scrollToFinger(scroll);
-                });
-              }
-              return;
-            }
-            if (eraser.current?.pointerId === event.pointerId) {
-              eraseMarks(event);
-              return;
-            }
-            if (active.current?.pointerId !== event.pointerId) return;
-            addPoints(event);
-            setDraft({ ...active.current.stroke });
-          }}
-          onPointerUp={(event) => {
-            const scroll = fingerScroll.current;
-            if (scroll?.pointerId === event.pointerId) {
-              stopFingerScroll();
-              scroll.screenY = event.screenY;
-              scrollToFinger(scroll);
-              return;
-            }
-            if (eraser.current?.pointerId === event.pointerId) {
-              eraseMarks(event);
-              ink.erase([...eraser.current.ids]);
-              eraser.current = undefined;
-              setErasePreview(undefined);
-              return;
-            }
-            if (active.current?.pointerId !== event.pointerId) return;
-            addPoints(event);
-            const { stroke } = active.current;
-            active.current = undefined;
-            setDraft(undefined);
-            ink.add(stroke);
-          }}
-          onLostPointerCapture={(event) => {
-            if (fingerScroll.current?.pointerId === event.pointerId) stopFingerScroll();
-            if (eraser.current?.pointerId === event.pointerId) {
-              eraser.current = undefined;
-              setErasePreview(undefined);
-            }
-            if (active.current?.pointerId !== event.pointerId) return;
-            active.current = undefined;
-            setDraft(undefined);
-          }}
-        >
-          <defs><clipPath id={clipId}><rect width={INK_SCALE} height={height} /></clipPath></defs>
-          <g clipPath={`url(#${clipId})`}>
-            {ink.strokes.filter(({ id }) => !erasePreview?.has(id)).map((stroke) => (
-              <Stroke key={stroke.id} stroke={stroke} height={height} erasing={mode === "erase"} />
-            ))}
-            {draft && <Stroke stroke={draft} height={height} />}
-          </g>
-        </svg>
-      )}
-    </div>
+            // Screen coordinates stay independent of the scroll and browser toolbar.
+            fingerScroll.current = {
+              pointerId: event.pointerId,
+              startScreenY: event.screenY,
+              startScrollY: window.scrollY,
+              screenY: event.screenY,
+              scale: window.visualViewport?.scale || 1,
+            };
+          }
+          return;
+        }
+        const matrix = event.currentTarget.getScreenCTM()?.inverse();
+        if (!matrix) return;
+        const start = point(event, matrix);
+        if (start.some((coordinate, index) => coordinate !== clamp(coordinate, index))) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        if (mode === "erase") {
+          eraser.current = { pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY, ids: new Set() };
+          eraseMarks(event);
+          return;
+        }
+        const stroke = { id: createId(), tool: mode, color, points: [start] };
+        active.current = { pointerId: event.pointerId, stroke };
+        setDraft({ ...stroke });
+      }}
+      onPointerMove={(event) => {
+        const scroll = fingerScroll.current;
+        if (scroll?.pointerId === event.pointerId) {
+          scroll.screenY = event.screenY;
+          if (scroll.frame === undefined) {
+            const surface = event.currentTarget;
+            scroll.frame = window.requestAnimationFrame(() => {
+              scroll.frame = undefined;
+              if (fingerScroll.current === scroll && surface.isConnected) scrollToFinger(scroll);
+            });
+          }
+          return;
+        }
+        if (eraser.current?.pointerId === event.pointerId) {
+          eraseMarks(event);
+          return;
+        }
+        if (active.current?.pointerId !== event.pointerId) return;
+        addPoints(event);
+        setDraft({ ...active.current.stroke });
+      }}
+      onPointerUp={(event) => {
+        const scroll = fingerScroll.current;
+        if (scroll?.pointerId === event.pointerId) {
+          stopFingerScroll();
+          scroll.screenY = event.screenY;
+          scrollToFinger(scroll);
+          return;
+        }
+        if (eraser.current?.pointerId === event.pointerId) {
+          eraseMarks(event);
+          ink.erase([...eraser.current.ids]);
+          eraser.current = undefined;
+          setErasePreview(undefined);
+          return;
+        }
+        if (active.current?.pointerId !== event.pointerId) return;
+        addPoints(event);
+        const { stroke } = active.current;
+        active.current = undefined;
+        setDraft(undefined);
+        if (layout) {
+          const points = anchorScoreInk(layout, stroke.points, snap && stroke.tool === "highlight");
+          if (points.segments.length) ink.add({ ...stroke, points });
+        } else ink.add(stroke);
+      }}
+      onLostPointerCapture={(event) => {
+        if (fingerScroll.current?.pointerId === event.pointerId) stopFingerScroll();
+        if (eraser.current?.pointerId === event.pointerId) {
+          eraser.current = undefined;
+          setErasePreview(undefined);
+        }
+        if (active.current?.pointerId !== event.pointerId) return;
+        active.current = undefined;
+        setDraft(undefined);
+      }}
+    >
+      <defs><clipPath id={clipId}><rect width={width} height={height} /></clipPath></defs>
+      <rect width={width} height={height} fill="transparent" />
+      <g clipPath={`url(#${clipId})`}>
+        {ink.strokes.filter(({ id }) => !erasePreview?.has(id)).map((stroke) => (
+          <Stroke key={stroke.id} stroke={stroke} height={height} layout={layout} erasing={mode === "erase"} />
+        ))}
+        {preview && <Stroke stroke={preview} height={height} layout={layout} />}
+      </g>
+    </svg>
   );
 }

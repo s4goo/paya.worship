@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { InkSurface, type Markup } from "@/components/image-sheet-ink";
+import { scorePages } from "@/components/score-layout";
 import { loadScoreXml, peekScoreXml } from "@/components/sheet-cache";
 import { signedSemitoneDelta } from "@/lib/transpose";
 
@@ -15,7 +18,8 @@ function fitScore(svg: SVGSVGElement, fitHeight = false) {
   svg.style.height = fitHeight ? "100%" : "auto";
 }
 
-export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false }: {
+export function ScoreView({ songId, sheetId, fromKey, toKey, markup, fitToScreen = false }: {
+  markup?: Markup;
   songId: string;
   sheetId?: string;
   fromKey: string;
@@ -25,6 +29,8 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false
   const hostRef = useRef<HTMLDivElement>(null);
   const xmlRef = useRef<{ songId: string; xml: string } | null>(null);
   const [pending, setPending] = useState(true);
+  const [pages, setPages] = useState<ReturnType<typeof scorePages>>([]);
+  const showInk = Boolean(markup);
   const [error, setError] = useState<string | null>(null);
   const delta = signedSemitoneDelta(fromKey, toKey);
   const sourceId = sheetId ?? songId;
@@ -34,7 +40,8 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false
     const host = hostRef.current;
     if (!host) return;
     let cancelled = false;
-    let display: { clear: () => void } | null = null;
+    let display: { destroy: () => void } | null = null;
+    setPages([]);
     setPending(true);
     setError(null);
 
@@ -67,6 +74,9 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false
       await osmd.load(xml);
       if (cancelled) return;
       osmd.Sheet.Transpose = delta;
+      if (showInk) osmd.OnRender = () => {
+        if (!cancelled) setPages(scorePages(osmd));
+      };
       osmd.render();
       if (fitToScreen || followXmlBreaks) {
         const svg = host.querySelector("svg");
@@ -90,16 +100,20 @@ export function ScoreView({ songId, sheetId, fromKey, toKey, fitToScreen = false
 
     return () => {
       cancelled = true;
-      display?.clear();
+      display?.destroy();
       host.replaceChildren();
     };
-  }, [sourceId, sourceUrl, delta, fitToScreen]);
+  }, [sourceId, sourceUrl, delta, fitToScreen, showInk]);
 
   return (
     <div className={fitToScreen ? "relative h-full overflow-hidden bg-white" : "min-h-[50vh] overflow-x-hidden border border-line bg-white"}>
       {pending ? <p className="p-4 text-sm text-muted">악보를 그리는 중</p> : null}
       {error ? <p className="p-4 text-sm text-danger">{error}</p> : null}
-      <div ref={hostRef} className={fitToScreen ? "absolute inset-0" : "w-full"} />
+      <div ref={hostRef} className={`${fitToScreen ? "absolute inset-0" : "w-full"} ${markup && markup.mode !== "view" ? "touch-none select-none" : ""}`}
+        onPointerEnter={(event) => { if (event.pointerType === "pen") markup?.detectPen(); }} />
+      {markup && pages.map(({ group, ...page }, index) => createPortal(
+        <InkSurface {...page} fitToScreen={fitToScreen} {...markup} />, group, String(index),
+      ))}
     </div>
   );
 }

@@ -2,17 +2,18 @@ import type { DatabaseSync } from "node:sqlite";
 import { getDb, withTransaction } from "@/lib/db";
 import { isId } from "@/lib/ids";
 import { notifySetlistChange } from "@/lib/setlist-events";
-import { isInkStroke, type InkPoint, type InkStroke } from "@/lib/sheet-ink";
+import { isInkStroke, type InkStroke } from "@/lib/sheet-ink";
+import { MUSICXML_MIME } from "@/lib/sheet-selection";
 
 const headers = { "Cache-Control": "private, no-store" };
 const maxBody = 48 * 1024;
 
 function scopeFor(db: DatabaseSync, item: string, sheet: string) {
   return db.prepare(`
-    SELECT i.setlist_id AS setlistId
+    SELECT i.setlist_id AS setlistId, s.mime
     FROM setlist_items i JOIN sheets s ON s.song_id = i.song_id
-    WHERE i.id = ? AND s.id = ? AND s.mime LIKE 'image/%'
-  `).get(item, sheet)?.setlistId as string | undefined;
+    WHERE i.id = ? AND s.id = ? AND (s.mime LIKE 'image/%' OR s.mime = ?)
+  `).get(item, sheet, MUSICXML_MIME) as { setlistId: string; mime: string } | undefined;
 }
 
 function readScope(request: Request) {
@@ -40,7 +41,7 @@ export function GET(request: Request) {
     const rows = db.prepare(`
       SELECT id, tool, color, points FROM sheet_ink WHERE item_id = ? AND sheet_id = ? ORDER BY sequence
     `).all(scope.item, scope.sheet) as (Omit<InkStroke, "points"> & { points: string })[];
-    return Response.json(rows.map((row) => ({ ...row, points: JSON.parse(row.points) as InkPoint[] })), { headers: snapshotHeaders });
+    return Response.json(rows.map((row) => ({ ...row, points: JSON.parse(row.points) as InkStroke["points"] })), { headers: snapshotHeaders });
   } finally {
     db.exec("COMMIT");
   }
@@ -71,11 +72,13 @@ export async function POST(request: Request) {
   }
 
   const result = withTransaction((db) => {
-    const setlistId = scopeFor(db, scope.item, scope.sheet);
-    if (!setlistId) return { status: 404 };
+    const target = scopeFor(db, scope.item, scope.sheet);
+    if (!target) return { status: 404 };
+    const { setlistId, mime } = target;
     const revision = readRevision(db, scope.item, scope.sheet);
     let changed = false;
     if (validStroke) {
+      if (Array.isArray(stroke.points) !== mime.startsWith("image/")) return { status: 400 };
       // A retried save must not bring back a stroke that another screen erased.
       if (db.prepare("SELECT 1 FROM sheet_ink_removed WHERE item_id = ? AND sheet_id = ? AND stroke_id = ?")
         .get(scope.item, scope.sheet, stroke.id)) return { status: 204, revision };
