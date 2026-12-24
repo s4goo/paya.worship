@@ -60,6 +60,15 @@ export const plannedUpdates: readonly RoadmapUpdate[] = [
 // User-facing summaries of the changes recorded in Git, newest first.
 export const updateHistory: readonly UpdateRelease[] = [
   {
+    date: "2026-12-23",
+    version: "0.6.19",
+    title: "악보 파일 선택 개선",
+    changes: [
+      "이미지 및 인터랙티브 악보를 올릴 때 파일 선택 버튼을 쉽게 알아볼 수 있도록 디자인을 개선했습니다.",
+      "선택한 파일 이름을 업로드 화면에서 바로 확인할 수 있습니다.",
+    ],
+  },
+  {
     date: "2026-12-21",
     version: "0.6.18",
     title: "업데이트 로드맵 개선",

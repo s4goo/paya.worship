@@ -17,6 +17,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
   const [items, setItems] = useState(sheets);
   const [previousSheets, setPreviousSheets] = useState(sheets);
   const [kind, setKind] = useState<SheetKind>("image");
+  const [fileName, setFileName] = useState("");
   const [uploadKey, setUploadKey] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(defaultSheetId(sheets, originalKey));
   const [previewKey, setPreviewKey] = useState(originalKey);
@@ -42,6 +43,7 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
       const result = await uploadSheet(new FormData(form));
       if (!result.ok) { setMessage(result.message); return; }
       form.reset();
+      setFileName("");
       setKind("image");
       setUploadKey("");
       setItems((current) => [...current.filter((sheet) => sheet.id !== result.data.id), result.data]);
@@ -104,7 +106,10 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
               label="악보 종류"
               name="kind"
               value={kind}
-              onChange={(value) => setKind(value === "interactive" ? "interactive" : "image")}
+              onChange={(value) => {
+                setKind(value === "interactive" ? "interactive" : "image");
+                setFileName("");
+              }}
               options={[
                 { value: "image", label: "이미지 악보" },
                 { value: "interactive", label: "인터랙티브 악보 (MusicXML)" },
@@ -117,7 +122,24 @@ export function SheetPanel({ songId, sheets, originalKey, fixed = false }: {
             <KeyField label="악보 키" name="sheetKey" required value={uploadKey} onChange={setUploadKey} />
             <label className="block text-sm">
               <span className="mb-1 block text-muted">{kind === "image" ? "이미지 파일 (20MB 이하)" : "MusicXML 파일 (2MB 이하)"}</span>
-              <input key={kind} name="file" type="file" required className="block w-full text-sm" accept={kind === "image" ? "image/png,image/jpeg,image/webp,image/gif" : ".musicxml,.xml"} />
+              <span className="flex min-w-0 items-center gap-3">
+                <span className={`relative inline-flex min-h-11 shrink-0 items-center justify-center rounded-sm border border-line bg-sheet px-3 py-2 font-semibold text-ink transition-colors hover:bg-wash focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink ${pending ? "opacity-40" : ""}`}>
+                  <span aria-hidden="true">파일 선택</span>
+                  <input
+                    key={kind}
+                    name="file"
+                    type="file"
+                    required
+                    aria-label={kind === "image" ? "이미지 파일 선택" : "MusicXML 파일 선택"}
+                    className="absolute inset-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                    accept={kind === "image" ? "image/png,image/jpeg,image/webp,image/gif" : ".musicxml,.xml"}
+                    onChange={(event) => setFileName(event.currentTarget.files?.[0]?.name ?? "")}
+                  />
+                </span>
+                <span aria-live="polite" className={`min-w-0 wrap-anywhere ${fileName ? "text-ink" : "text-muted"}`}>
+                  {fileName || "선택된 파일 없음"}
+                </span>
+              </span>
             </label>
             <p className="text-sm text-muted wide:col-span-2">악보 키에는 파일에 적힌 기준 키를 지정해 주세요.</p>
             <Button type="submit" className="justify-self-start">{pending ? "처리 중…" : "악보 올리기"}</Button>
