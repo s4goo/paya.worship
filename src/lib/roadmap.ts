@@ -16,6 +16,21 @@ export const roadmapIssuesUrl = "https://github.com/s4goo/paya.worship/issues";
 // Open feature issues, summarized for the worship team.
 export const plannedUpdates: readonly RoadmapUpdate[] = [
   {
+    issueNumber: 18,
+    title: "즉흥 합주",
+    description: "팀원을 초대해 즉석에서 합주를 시작하는 방법을 검토합니다.",
+  },
+  {
+    issueNumber: 17,
+    title: "아이디어와 개선 의견 보내기",
+    description: "앱을 사용하다 떠오른 아이디어나 불편한 점을 전달하는 기능을 준비합니다.",
+  },
+  {
+    issueNumber: 16,
+    title: "가사 글꼴과 크기 설정",
+    description: "가사를 읽기 편하도록 글꼴과 글자 크기를 선택하는 기능을 준비합니다.",
+  },
+  {
     issueNumber: 15,
     title: "악보 그룹과 키 변경",
     description: "같은 악보의 여러 키 버전을 묶어 연주 키에 맞는 악보를 쉽게 선택할 수 있도록 개선합니다.",
