@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { MaintenanceForm } from "@/components/maintenance-form";
 import { isMaintenanceEnabled } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
 
 export const metadata = { title: "서비스 점검" };
 
@@ -20,7 +21,7 @@ async function MaintenancePanel() {
         </p>
         <p className="text-sm text-muted">문의는 건우에게 해주세요.</p>
       </header>
-      <MaintenanceForm enabled={enabled} />
+      <MaintenanceForm enabled={enabled} admin={await isAdmin()} />
       {!enabled && <Link href="/" className="inline-block text-sm text-muted underline underline-offset-2">앱으로 돌아가기</Link>}
     </section>
   );

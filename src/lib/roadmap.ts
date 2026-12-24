@@ -41,11 +41,6 @@ export const plannedUpdates: readonly RoadmapUpdate[] = [
     description: "여러 기기에서 전체화면의 진행 상태를 공유하고 사용자별 설정을 적용할 수 있도록 준비합니다.",
   },
   {
-    issueNumber: 5,
-    title: "관리자 페이지",
-    description: "서비스 운영과 관리에 필요한 기능을 이용할 수 있는 관리자 화면을 마련할 계획입니다.",
-  },
-  {
     issueNumber: 4,
     title: "자동 이메일 안내",
     description: "서비스의 주요 안내를 이메일로 자동 발송할 수 있도록 이메일 연동 기능을 추가할 계획입니다.",
@@ -59,6 +54,15 @@ export const plannedUpdates: readonly RoadmapUpdate[] = [
 
 // User-facing summaries of the changes recorded in Git, newest first.
 export const updateHistory: readonly UpdateRelease[] = [
+  {
+    date: "2026-12-23",
+    version: "0.7.0",
+    title: "관리자 화면과 이름 목록",
+    changes: [
+      "관리자로 로그인하면 메뉴에서 점검을 시작하고 세션과 아티스트 이름을 관리할 수 있습니다.",
+      "콘티의 세션 담당자와 곡의 아티스트를 목록에서 선택하거나 직접 입력할 수 있습니다.",
+    ],
+  },
   {
     date: "2026-12-23",
     version: "0.6.19",

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { deleteSong, saveSong } from "@/actions/songs";
 import { Button } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
+import { DirectoryField } from "@/components/directory-field";
 import { KeyField } from "@/components/key-field";
 import { SheetPanel } from "@/components/sheet-panel";
 import { SONG_CATEGORIES } from "@/lib/song-categories";
@@ -23,7 +24,7 @@ function toDraft(song: SongDetail): SongDraft {
   };
 }
 
-export function SongEditor({ song }: { song: SongDetail }) {
+export function SongEditor({ song, artists }: { song: SongDetail; artists: string[] }) {
   const router = useRouter();
   const fixed = song.fixed;
   const [draft, setDraft] = useState(() => toDraft(song));
@@ -77,10 +78,8 @@ export function SongEditor({ song }: { song: SongDetail }) {
             onChange={(event) => setDraft({ ...draft, title: event.target.value })}
           />
         </label>
-        <label className="block">
-          <span className="mb-1 block text-sm text-muted">아티스트</span>
-          <input className="field" value={draft.artist} readOnly={fixed} onChange={(event) => setDraft({ ...draft, artist: event.target.value })} />
-        </label>
+        <DirectoryField label="아티스트" names={artists} value={draft.artist} disabled={fixed}
+          onChange={(artist) => setDraft({ ...draft, artist })} />
         <div className="grid gap-4 wide:grid-cols-[12rem_minmax(0,1fr)_auto] wide:items-end">
           <KeyField label="원곡 키" value={draft.originalKey} disabled={fixed} onChange={(originalKey) => setDraft({ ...draft, originalKey })} />
           <label className="block min-w-0">

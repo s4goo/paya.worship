@@ -1,4 +1,5 @@
-import { isMaintenanceEnabled } from "@/lib/db";
+import { getDbConnection, isMaintenanceEnabled } from "@/lib/db";
+import { isAdmin } from "@/lib/admin";
 import { changeMaintenance } from "@/lib/maintenance";
 
 const headers = { "Cache-Control": "no-store" };
@@ -16,6 +17,10 @@ export async function POST(request: Request) {
   }
 
   const data: unknown = await request.json().catch(() => null);
+  if (data && typeof data === "object" && "enabled" in data && data.enabled === false && !("code" in data) && await isAdmin()) {
+    getDbConnection().prepare("UPDATE meta SET value = '0' WHERE key = 'maintenance'").run();
+    return Response.json({ message: "" }, { headers });
+  }
   if (!data || typeof data !== "object" || !("enabled" in data) || !("code" in data) ||
       typeof data.enabled !== "boolean" || typeof data.code !== "string") {
     return Response.json({ message: "액세스 코드를 확인해 주세요." }, { status: 400, headers });

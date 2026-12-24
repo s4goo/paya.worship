@@ -18,6 +18,7 @@ import {
 } from "@/actions/setlists";
 import { Button, ButtonLink } from "@/components/button";
 import { Dropdown } from "@/components/dropdown";
+import { DirectoryField } from "@/components/directory-field";
 import { OrderEditor } from "@/components/order-editor";
 import { KeyStepper } from "@/components/key-stepper";
 import { SheetSelector } from "@/components/sheet-selector";
@@ -36,12 +37,12 @@ type Field = SetlistMetaField | SetlistAssignment;
 type FieldDraft = { value: string; base: string; pending?: boolean; error?: string };
 type ItemUpdate = (items: SetlistItem[]) => SetlistItem[];
 
-export function SetlistEditor({ setlist: initial, songs: initialSongs }: { setlist: SetlistDetail; songs: SongOption[] }) {
+export function SetlistEditor({ setlist: initial, songs: initialSongs, members }: { setlist: SetlistDetail; songs: SongOption[]; members: string[] }) {
   const { setlist, songs, sync, inkRevision } = useSetlistUpdates(initial, initialSongs);
-  return setlist ? <LiveEditor key={setlist.id} setlist={setlist} songs={songs ?? initialSongs} sync={sync} inkRevision={inkRevision} /> : <SetlistUnavailable />;
+  return setlist ? <LiveEditor key={setlist.id} setlist={setlist} songs={songs ?? initialSongs} members={members} sync={sync} inkRevision={inkRevision} /> : <SetlistUnavailable />;
 }
 
-function LiveEditor({ setlist, songs, sync, inkRevision }: { setlist: SetlistDetail; songs: SongOption[]; sync: () => Promise<boolean>; inkRevision: number }) {
+function LiveEditor({ setlist, songs, members, sync, inkRevision }: { setlist: SetlistDetail; songs: SongOption[]; members: string[]; sync: () => Promise<boolean>; inkRevision: number }) {
   const router = useRouter();
   const { enqueue, error } = useSaveQueue();
   const [, startItemChange] = useTransition();
@@ -112,10 +113,12 @@ function LiveEditor({ setlist, songs, sync, inkRevision }: { setlist: SetlistDet
   function assignmentField(role: SetlistAssignment, label: string) {
     return (
       <div key={role}>
-        <label className="block">
+        {role === "leader" ? <label className="block">
           <span className="mb-1 block text-sm text-muted">{label}</span>
           <input className="field" maxLength={SETLIST_ASSIGNMENT_NAME_LIMIT} {...editField(role)} />
-        </label>
+        </label> : <DirectoryField label={label} names={members} value={drafts[role]?.value ?? serverValue(role)}
+          disabled={drafts[role]?.pending} onChange={(value) => draftField(role, value)}
+          onCommit={(value) => void saveField(role, { value, base: drafts[role]?.base ?? serverValue(role) })} />}
         {fieldFeedback(role)}
       </div>
     );

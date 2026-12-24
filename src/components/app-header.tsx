@@ -14,14 +14,15 @@ const links = [
   { href: "/songs", label: "곡" },
 ];
 
-export function AppHeader({ version }: { version: string }) {
+export function AppHeader({ version, account }: { version: string; account: string | null }) {
   const pathname = usePathname();
   const roadmapActive = pathname === "/roadmap";
+  const adminActive = pathname === "/admin";
   const navRef = useRef<HTMLElement>(null);
   const [bar, setBar] = useState<CSSProperties>();
 
   useLayoutEffect(() => {
-    if (roadmapActive) return;
+    if (roadmapActive || adminActive) return;
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>("[aria-current='page']");
     const label = current?.querySelector("span");
@@ -42,7 +43,7 @@ export function AppHeader({ version }: { version: string }) {
     observer.observe(nav);
     observer.observe(label);
     return () => observer.disconnect();
-  }, [pathname, roadmapActive]);
+  }, [pathname, roadmapActive, adminActive]);
 
   return (
     <header className="app-menu sticky top-0 z-30 border-line bg-sheet phone:border-b desktop:z-auto desktop:overflow-hidden desktop:bg-menu">
@@ -54,7 +55,7 @@ export function AppHeader({ version }: { version: string }) {
         <div id="desk-nav" className="desk-nav">
           <div>
             <nav ref={navRef} className="relative flex gap-1 pt-2 tablet:pt-0 desktop:flex-col desktop:gap-0 desktop:pt-8" aria-label="주요">
-              <span aria-hidden="true" className="desk-tab-bar" style={bar} hidden={!bar || roadmapActive} />
+              <span aria-hidden="true" className="desk-tab-bar" style={bar} hidden={!bar || roadmapActive || adminActive} />
               {links.map((link) => {
                 const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
                 return (
@@ -68,17 +69,14 @@ export function AppHeader({ version }: { version: string }) {
                   </Link>
                 );
               })}
-              <Link
-                href="/roadmap"
-                aria-current={roadmapActive ? "page" : undefined}
-                className={`hidden phone:inline-flex ${menuItemClass} ${roadmapActive ? "text-ink" : inactiveMenuItemClass} whitespace-nowrap`}
-              >
-                업데이트 로드맵
-              </Link>
             </nav>
           </div>
         </div>
-        <div className="app-account hidden tablet:flex desktop:flex desktop:flex-col desktop:items-start">
+        <div className="app-account flex flex-wrap desktop:flex-col desktop:items-start">
+          {account && <Link
+            href="/admin" aria-current={adminActive ? "page" : undefined}
+            className={`inline-flex ${menuItemClass} ${adminActive ? "text-ink underline underline-offset-4" : inactiveMenuItemClass} whitespace-nowrap`}
+          >관리자 화면</Link>}
           <Link
             href="/roadmap"
             aria-current={roadmapActive ? "page" : undefined}
@@ -86,7 +84,7 @@ export function AppHeader({ version }: { version: string }) {
           >
             업데이트 로드맵
           </Link>
-          <MaintenanceLoginButton className={`inline-flex ${menuItemClass} ${inactiveMenuItemClass} whitespace-nowrap`} />
+          <MaintenanceLoginButton account={account} className={`inline-flex ${menuItemClass} ${inactiveMenuItemClass} whitespace-nowrap`} />
         </div>
         <p className="app-version">{version}</p>
       </div>

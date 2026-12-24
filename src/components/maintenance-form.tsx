@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/button";
 
-export function MaintenanceForm({ enabled }: { enabled: boolean }) {
+export function MaintenanceForm({ enabled, admin = false }: { enabled: boolean; admin?: boolean }) {
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -17,7 +17,7 @@ export function MaintenanceForm({ enabled }: { enabled: boolean }) {
       const response = await fetch("/api/maintenance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: !enabled, code }),
+        body: JSON.stringify(admin && enabled ? { enabled: false } : { enabled: !enabled, code }),
       });
       if (!response.ok) {
         const error = await response.json();
@@ -34,10 +34,10 @@ export function MaintenanceForm({ enabled }: { enabled: boolean }) {
 
   return (
     <form method="post" onSubmit={submit} className="space-y-4">
-      <label className="block space-y-1">
+      {!(admin && enabled) && <label className="block space-y-1">
         <span className="block text-sm font-semibold">액세스 코드</span>
         <input className="field" name="code" type="password" inputMode="numeric" autoComplete="off" pattern="[0-9]{12}" required maxLength={12} />
-      </label>
+      </label>}
       {message && <p className="text-sm text-danger" role="alert">{message}</p>}
       <Button type="submit" disabled={pending} className="min-h-11 w-full">
         {pending ? "확인 중…" : enabled ? "점검 해제" : "점검 시작"}

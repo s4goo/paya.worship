@@ -118,6 +118,24 @@ CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
   value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS admin_sessions (
+  token_hash TEXT PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS admin_login_attempts (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  window_end INTEGER NOT NULL,
+  attempts INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS directory_names (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK (kind IN ('member', 'artist')),
+  name TEXT NOT NULL COLLATE NOCASE,
+  UNIQUE (kind, name)
+);
 `;
 
 export function getDbConnection() {
