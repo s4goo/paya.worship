@@ -15,6 +15,7 @@ async function AdminContent() {
       <PageHeader title="관리자 화면" />
       <MaintenanceControl />
       <div className="grid gap-8 wide:grid-cols-2">
+        <DirectoryPanel kind="leader" entries={listNames("leader")} />
         <DirectoryPanel kind="member" entries={listNames("member")} />
         <DirectoryPanel kind="artist" entries={listNames("artist")} />
       </div>

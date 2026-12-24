@@ -25,7 +25,7 @@ export function MaintenanceControl() {
 }
 
 export function DirectoryPanel({ kind, entries }: { kind: DirectoryKind; entries: DirectoryEntry[] }) {
-  const label = kind === "member" ? "세션" : "아티스트";
+  const label = { leader: "인도자", member: "세션", artist: "아티스트" }[kind];
   const [newName, setNewName] = useState("");
   const [editing, setEditing] = useState<DirectoryEntry | null>(null);
   const [message, setMessage] = useState("");

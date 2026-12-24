@@ -1,7 +1,7 @@
 import "server-only";
 import { getDb } from "@/lib/db";
 
-export type DirectoryKind = "member" | "artist";
+export type DirectoryKind = "leader" | "member" | "artist";
 export type DirectoryEntry = { id: number; name: string };
 
 export function listNames(kind: DirectoryKind) {

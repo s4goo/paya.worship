@@ -12,6 +12,15 @@ const globalForDb = globalThis as unknown as {
   payaSheetCatalogRevision?: string;
 };
 
+const DIRECTORY_SCHEMA = `
+CREATE TABLE IF NOT EXISTS directory_names (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL CHECK (kind IN ('member', 'artist', 'leader')),
+  name TEXT NOT NULL COLLATE NOCASE,
+  UNIQUE (kind, name)
+);
+`;
+
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS songs (
   id TEXT PRIMARY KEY,
@@ -130,13 +139,31 @@ CREATE TABLE IF NOT EXISTS admin_login_attempts (
   attempts INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS directory_names (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL CHECK (kind IN ('member', 'artist')),
-  name TEXT NOT NULL COLLATE NOCASE,
-  UNIQUE (kind, name)
-);
+${DIRECTORY_SCHEMA}
 `;
+
+function migrateDirectory(db: DatabaseSync) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const schema = db.prepare("SELECT sql FROM sqlite_schema WHERE name = 'directory_names'").get()?.sql;
+    if (typeof schema === "string" && !schema.includes("'leader'")) {
+      db.exec(`
+        ALTER TABLE directory_names RENAME TO directory_names_previous;
+        ${DIRECTORY_SCHEMA}
+        INSERT INTO directory_names (id, kind, name)
+          SELECT id, kind, name FROM directory_names_previous;
+        DELETE FROM sqlite_sequence WHERE name = 'directory_names';
+        INSERT INTO sqlite_sequence (name, seq)
+          SELECT 'directory_names', seq FROM sqlite_sequence WHERE name = 'directory_names_previous';
+        DROP TABLE directory_names_previous;
+      `);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
 
 export function getDbConnection() {
   if (!globalForDb.payaDb) {
@@ -148,6 +175,7 @@ export function getDbConnection() {
   }
   if (globalForDb.payaDbSchema !== SCHEMA) {
     globalForDb.payaDb.exec(SCHEMA);
+    migrateDirectory(globalForDb.payaDb);
     globalForDb.payaDbSchema = SCHEMA;
   }
   return globalForDb.payaDb;

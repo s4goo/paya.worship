@@ -71,6 +71,15 @@ export const plannedUpdates: readonly RoadmapUpdate[] = [
 export const updateHistory: readonly UpdateRelease[] = [
   {
     date: "2026-12-23",
+    version: "0.7.1",
+    title: "인도자 목록 관리",
+    changes: [
+      "관리자 화면에서 인도자 이름을 추가, 수정, 삭제할 수 있습니다.",
+      "콘티 편집에서 등록된 인도자를 선택하거나 직접 입력할 수 있습니다.",
+    ],
+  },
+  {
+    date: "2026-12-23",
     version: "0.7.0",
     title: "관리자 화면과 이름 목록",
     changes: [

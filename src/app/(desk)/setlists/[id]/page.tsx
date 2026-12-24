@@ -19,5 +19,5 @@ async function SetlistContent({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [setlist, songs] = await Promise.all([getSetlist(id), listSongOptions()]);
   if (!setlist) notFound();
-  return <SetlistEditor setlist={setlist} songs={songs} members={listNames("member").map((entry) => entry.name)} />;
+  return <SetlistEditor setlist={setlist} songs={songs} members={listNames("member").map((entry) => entry.name)} leaders={listNames("leader").map((entry) => entry.name)} />;
 }

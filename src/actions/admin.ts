@@ -23,7 +23,7 @@ export async function enableMaintenance() {
 
 export async function changeDirectory(kind: DirectoryKind, operation: "add" | "rename" | "remove", id: number, input: string) {
   if (!(await isAdmin())) return "관리자 로그인이 필요합니다.";
-  if (kind !== "artist" && kind !== "member") return "목록을 확인해 주세요.";
+  if (kind !== "artist" && kind !== "member" && kind !== "leader") return "목록을 확인해 주세요.";
   const name = input.normalize("NFC").trim().replace(/\s+/g, " ");
   if (operation !== "remove" && (!name || name.length > 120)) return "이름을 1~120자로 입력해 주세요.";
   const db = getDb();
